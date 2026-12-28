@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>INCURSIÓN v4.6</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #070910; color: #f4f6fb;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden; touch-action: none;
+    }
+    #app {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 30%, #151c33 0%, #070910 82%);
+    }
+    #gameWrap {
+      position: relative;
+      width: min(100vw, calc(100vh * (760 / 360)));
+      height: min(100vh, calc(100vw * (360 / 760)));
+      aspect-ratio: 760 / 360;
+      border: 2px solid #2d3a60;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.88), 0 0 32px rgba(59, 130, 246, 0.16);
+      background: #090d1a;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    #topHud {
+      position: absolute; top: 8px; left: 10px; right: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; pointer-events: none; z-index: 20;
+    }
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(9, 13, 26, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(4px);
+      color: #f8fafc; border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+    select.hud-pill { max-width: 150px; }
+
+    #errBar {
+      position: absolute; top: 38px; left: 10px; right: 10px;
+      display: none; z-index: 70;
+      background: rgba(127, 29, 29, 0.95); color: #fecaca;
+      border: 1px solid #f87171; border-radius: 8px;
+      padding: 5px 10px; font-size: 11px; font-weight: 700;
+    }
+
+    #controls {
+      position: absolute; left: 0; right: 0; bottom: 10px;
+      padding: 0 12px; display: none;
+      justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 25;
+    }
+    .pad { display: flex; gap: 7px; pointer-events: auto; align-items: flex-end; }
+    .tbtn {
+      width: 56px; height: 56px; border-radius: 16px;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(3px);
+      color: #fff; font-size: 19px; font-weight: 900;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.58);
+      transition: transform 0.08s ease, filter 0.08s ease;
+      cursor: pointer;
+    }
+    .tbtn span { font-size: 7.5px; margin-top: 2px; letter-spacing: 0.35px; opacity: 0.95; line-height: 1; text-align: center; }
+    .tbtn:active, .tbtn.pressed { transform: scale(0.91); filter: brightness(1.3); }
+
+    .tbtn-cyc {
+      width: 104px; height: 66px; border-radius: 20px;
+      background: linear-gradient(145deg, #991b1b, #ea580c);
+      border-color: #fde047;
+    }
+    .tbtn-cyc.ready {
+      animation: pulseGold 0.6s infinite alternate;
+      background: linear-gradient(145deg, #dc2626, #facc15);
+      color: #0b0f1c; border-color: #ffffff;
+    }
+    .tbtn-strong {
+      width: 96px; height: 66px; border-radius: 20px;
+      background: rgba(30, 41, 59, 0.85);
+      border-color: #64748b; color: #cbd5e1;
+    }
+    .tbtn-strong.ready {
+      animation: pulseGold 0.55s infinite alternate;
+      background: linear-gradient(145deg, #dc2626, #f97316, #facc15);
+      color: #0b0f1c; border-color: #fef08a;
+    }
+    @keyframes pulseGold {
+      from { box-shadow: 0 0 14px #facc15, 0 0 28px #ef4444; transform: scale(1); }
+      to   { box-shadow: 0 0 26px #fef08a, 0 0 48px #ff2a2a; transform: scale(1.07); }
+    }
+    .tbtn-shield {
+      width: 156px; height: 74px; border-radius: 22px;
+      background: linear-gradient(145deg, #0369a1, #38bdf8, #e0f2fe);
+      color: #070910; border: 3px solid #ffffff;
+      animation: pulseBlue 0.45s infinite alternate;
+      font-size: 20px;
+    }
+    @keyframes pulseBlue {
+      from { box-shadow: 0 0 16px #38bdf8, 0 0 34px #0284c7; transform: scale(1); }
+      to   { box-shadow: 0 0 32px #e0f2fe, 0 0 58px #38bdf8; transform: scale(1.07); }
+    }
+    .tbtn-rings {
+      width: 162px; height: 76px; border-radius: 22px;
+      background: linear-gradient(145deg, #b45309, #f59e0b, #fef08a);
+      color: #070910; border: 3px solid #ffffff;
+      animation: pulseRings 0.45s infinite alternate;
+      font-size: 20px;
+    }
+    @keyframes pulseRings {
+      from { box-shadow: 0 0 16px #f59e0b, 0 0 34px #d97706; transform: scale(1); }
+      to   { box-shadow: 0 0 34px #fef08a, 0 0 60px #fb923c; transform: scale(1.07); }
+    }
+    .tbtn-sentry {
+      width: 162px; height: 76px; border-radius: 22px;
+      background: linear-gradient(145deg, #a16207, #facc15, #fef9c3);
+      color: #070910; border: 3px solid #1e3a8a;
+      animation: pulseGold 0.42s infinite alternate;
+      font-size: 20px;
+    }
+    .tbtn-web {
+      width: 96px; height: 66px; border-radius: 20px;
+      background: linear-gradient(145deg, #1d4ed8, #dc2626);
+      border-color: #bfdbfe;
+    }
+    .tbtn-lastweb {
+      width: 118px; height: 70px; border-radius: 20px;
+      background: linear-gradient(145deg, #b91c1c, #f1f5f9);
+      color: #0f172a; border-color: #ffffff;
+      animation: pulseGold 0.55s infinite alternate;
+    }
+    .tbtn-storm {
+      width: 74px; height: 64px; border-radius: 18px;
+      background: linear-gradient(145deg, #4b5563, #9ca3af);
+      border-color: #f3f4f6;
+    }
+    .tbtn-bolt {
+      width: 74px; height: 64px; border-radius: 18px;
+      background: linear-gradient(145deg, #b45309, #facc15);
+      color: #0b0f1c; border-color: #fef08a;
+    }
+
+    #overlay {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 20%, rgba(23, 31, 56, 0.94), rgba(5, 7, 14, 0.97));
+      display: flex; align-items: center; justify-content: center;
+      z-index: 40; padding: 10px;
+    }
+    .menu-card {
+      width: 100%; max-width: 730px;
+      background: rgba(12, 18, 36, 0.95);
+      border: 2px solid #3b4f82; border-radius: 16px;
+      padding: 14px 16px; text-align: center;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.85);
+    }
+    .title-glow {
+      font-size: 23px; font-weight: 900; letter-spacing: 2px;
+      background: linear-gradient(90deg, #fde047, #f97316, #ef4444);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .mode-grid-6 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin: 10px 0;
+    }
+    .m-btn {
+      background: #141c34; border: 2px solid #334155;
+      border-radius: 12px; padding: 9px 6px;
+      color: #fff; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .m-btn:active, .m-btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+    .m-cyc { border-color: #f59e0b; }
+    .m-inf { border-color: #fb923c; }
+    .m-spi { border-color: #ef4444; }
+    .m-tho { border-color: #22c55e; }
+    .m-thosent { border-color: #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.25); }
+    .m-final {
+      border-color: #facc15;
+      background: linear-gradient(145deg, #1e1b4b, #312e81 45%, #78350f);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+    }
+    .file-lbl {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 5px 10px; border-radius: 999px;
+      background: #16213e; border: 1px dashed #60a5fa;
+      color: #dbeafe; cursor: pointer;
+    }
+    input[type="file"] { display: none; }
+    @media (max-width: 480px) {
+      .mode-grid-6 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    #splashScreen {
+      position: absolute; inset: 0; z-index: 60;
+      background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #070910 85%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 16px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splashScreen.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      font-size: 38px; font-weight: 900; letter-spacing: 5px;
+      background: linear-gradient(90deg, #fde047, #f97316, #ef4444, #38bdf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.45));
+      animation: splashFloat 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes splashFloat {
+      from { transform: translateY(0) scale(1); }
+      to   { transform: translateY(-4px) scale(1.03); }
+    }
+    .splash-bar-wrap {
+      width: min(260px, 70%); height: 6px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22); overflow: hidden; margin: 14px 0 10px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .splash-bar {
+      width: 0%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #ef4444);
+      transition: width 0.25s ease;
+    }
+    .splash-btn {
+      margin-top: 8px; padding: 9px 22px; border-radius: 999px;
+      font-size: 12px; font-weight: 900; letter-spacing: 1px;
+      background: linear-gradient(135deg, #facc15, #f97316);
+      color: #070910; border: 2px solid #fef08a; cursor: pointer;
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .splash-btn:active, .splash-btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="gameWrap">
+    <canvas id="game" width="760" height="360"></canvas>
+    <div id="errBar"></div>
+
+    <div id="splashScreen">
+      <div class="splash-logo">INCURSIÓN</div>
+      <div class="text-[11px] font-bold tracking-widest text-sky-300 mt-1">v4.6 · MULTIVERSO EN COLISIÓN</div>
+      <div class="splash-bar-wrap"><div class="splash-bar" id="splashBar"></div></div>
+      <div class="text-[10px] text-slate-300" id="splashStatus">Preparando modos y pistas...</div>
+      <button id="splashEnterBtn" type="button" class="splash-btn">▶ TOCAR PARA INICIAR</button>
+    </div>
+
+    <div id="topHud">
+      <div class="flex items-center gap-2">
+        <button id="menuBtn" type="button" class="hud-pill" style="display:none;">☰ Menú</button>
+        <span id="hudStatus" class="hud-pill">Listo</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="hudExtra" class="hud-pill" style="display:none;"></span>
+        <select id="trackSelect" class="hud-pill" title="Pista de respaldo">
+          <option value="menu.mp3">🏠 menu.mp3 (Inicio)</option>
+          <option value="power.mp3">⚡ power.mp3</option>
+          <option value="cyclops_alt.mp3">🎵 cyclops_alt.mp3</option>
+          <option value="spidey.mp3">🕸️ spidey.mp3</option>
+          <option value="spidey_inf.mp3">∞🕸️ spidey_inf.mp3</option>
+          <option value="thunder.mp3">🌩️ thunder.mp3</option>
+          <option value="thor_sent.mp3">🪓 thor_sent.mp3</option>
+          <option value="incursion_cinematic.mp3">🎬 incursion_cinematic.mp3</option>
+          <option value="doiwannaknow.mp3">🎸 doiwannaknow.mp3</option>
+          <option value="endoftheworld.mp3">🌌 endoftheworld.mp3</option>
+        </select>
+        <button id="muteBtn" type="button" class="hud-pill">🔊</button>
+      </div>
+    </div>
+
+    <div id="controls">
+      <div id="leftPad" class="pad"></div>
+      <div id="rightPad" class="pad"></div>
+    </div>
+
+    <div id="overlay">
+      <div class="menu-card" id="menuCard">
+        <div class="title-glow">INCURSIÓN v4.6</div>
+        <p class="text-[10px] text-slate-300 mt-0.5 mb-1.5">
+          Elige entre <b>MODO HISTORIA</b> o <b>MODO INFINITO</b> · Récords guardados
+        </p>
+
+        <div class="text-left text-[10px] font-black tracking-widest text-amber-400 mb-1 px-1">📖 HISTORIA</div>
+        <div class="mode-grid-5" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:8px;">
+          <button id="btnCycStory" type="button" class="m-btn m-cyc" onclick="window.startMode && window.startMode('cyc_story')">
+            <span class="text-base">⚡</span>
+            <span class="text-[10px] font-black text-amber-400">CÍCLOPE</span>
+            <span class="text-[8px] text-slate-300">60s Final</span>
+          </button>
+          <button id="btnSpidey" type="button" class="m-btn m-spi" onclick="window.startMode && window.startMode('spidey')">
+            <span class="text-base">🕸️</span>
+            <span class="text-[10px] font-black text-red-400">SPIDER-MAN</span>
+            <span class="text-[8px] text-slate-300">vs Magneto</span>
+          </button>
+          <button id="btnThor" type="button" class="m-btn m-tho" onclick="window.startMode && window.startMode('thor')">
+            <span class="text-base">🔨</span>
+            <span class="text-[10px] font-black text-emerald-400">THOR</span>
+            <span class="text-[8px] text-slate-300">vs Doom</span>
+          </button>
+          <button id="btnThorSent" type="button" class="m-btn m-thosent" onclick="window.startMode && window.startMode('thor_sent')">
+            <span class="text-base">🪓</span>
+            <span class="text-[10px] font-black text-sky-400">THOR</span>
+            <span class="text-[8px] text-slate-300">15 KO Láser</span>
+          </button>
+          <button id="btnFinal" type="button" class="m-btn m-final" onclick="window.startMode && window.startMode('incursion_final')">
+            <span class="text-base">☀️</span>
+            <span class="text-[10px] font-black text-yellow-300">FINAL</span>
+            <span class="text-[8px] text-amber-100">Shang · Sentry</span>
+          </button>
+        </div>
+
+        <div class="text-left text-[10px] font-black tracking-widest text-sky-400 mb-1 px-1">∞ INFINITO</div>
+        <div class="mode-grid-3" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:6px;">
+          <button id="btnCycInf" type="button" class="m-btn m-inf" onclick="window.startMode && window.startMode('cyc_inf')">
+            <span class="text-base">∞⚡</span>
+            <span class="text-[10px] font-black text-orange-400">CÍCLOPE</span>
+            <span class="text-[8px] text-slate-300">Oleadas sin fin</span>
+          </button>
+          <button id="btnSpideyInf" type="button" class="m-btn m-spi" onclick="window.startMode && window.startMode('spidey_inf')">
+            <span class="text-base">∞🕸️</span>
+            <span class="text-[10px] font-black text-red-400">SPIDER-MAN</span>
+            <span class="text-[8px] text-slate-300">Escalada infinita</span>
+          </button>
+          <button id="btnThorSentInf" type="button" class="m-btn m-thosent" onclick="window.startMode && window.startMode('thor_sent_inf')">
+            <span class="text-base">∞🪓</span>
+            <span class="text-[10px] font-black text-sky-400">THOR vs CENTINELAS</span>
+            <span class="text-[8px] text-slate-300">Thunder hasta morir</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-2">
+          <label class="file-lbl" for="audioFileInput" id="lblLocalAudio">📁 Cargar MP3/WAV local</label>
+          <input id="audioFileInput" type="file" accept="audio/*" />
+          <span class="text-[10px] text-slate-400" id="audioStatus">Pistas: incursion_cinematic / doiwannaknow / endoftheworld + base</span>
+        </div>
+      </div>
+
+      <div class="menu-card hidden" id="endCard">
+        <div id="endTitle" class="text-2xl font-black text-amber-400 mb-2">Fin</div>
+        <p id="endDesc" class="text-sm text-slate-200 mb-4 leading-relaxed"></p>
+        <div class="flex justify-center gap-3">
+          <button id="retryBtn" type="button" class="px-5 py-2.5 rounded-xl font-black text-sm bg-amber-500 text-slate-950 hover:brightness-110">
+            ↻ Reintentar
+          </button>
+          <button id="backMenuBtn" type="button" onclick="window.backToMenu && window.backToMenu()" class="px-5 py-2.5 rounded-xl font-black text-sm bg-slate-700 text-white hover:brightness-110">
+            ☰ Ir al menú
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const errBar = document.getElementById('errBar');
+  window.addEventListener('error', (ev) => {
+    if (errBar) {
+      errBar.style.display = 'block';
+      errBar.textContent = 'Error JS: ' + (ev.message || 'desconocido');
+    }
+  });
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 760, H = 360;
+
+  const overlay = document.getElementById('overlay');
+  const menuCard = document.getElementById('menuCard');
+  const endCard = document.getElementById('endCard');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+  const retryBtn = document.getElementById('retryBtn');
+  const backMenuBtn = document.getElementById('backMenuBtn');
+  const controls = document.getElementById('controls');
+  const leftPad = document.getElementById('leftPad');
+  const rightPad = document.getElementById('rightPad');
+  const menuBtn = document.getElementById('menuBtn');
+  const hudStatus = document.getElementById('hudStatus');
+  const hudExtra = document.getElementById('hudExtra');
+  const trackSelect = document.getElementById('trackSelect');
+  const muteBtn = document.getElementById('muteBtn');
+  const audioFileInput = document.getElementById('audioFileInput');
+  const audioStatus = document.getElementById('audioStatus');
+
+  // --- AUDIO BLINDADO (con ranura nueva incursion_cinematic.mp3) ---
+  const TRACK_FILES = [
+    'menu.mp3', 'power.mp3', 'cyclops_alt.mp3', 'spidey.mp3', 'spidey_inf.mp3', 'thunder.mp3', 'thor_sent.mp3',
+    'incursion_cinematic.mp3', 'doiwannaknow.mp3', 'endoftheworld.mp3'
+  ];
+  const players = {};
+  for (const f of TRACK_FILES) {
+    try {
+      const a = new Audio(f);
+      a.loop = true;
+      a.preload = 'none';
+      a.addEventListener('error', () => {});
+      players[f] = a;
+    } catch (_) {}
+  }
+
+  let customAudio = null;
+  let activeTrack = 'power.mp3';
+  let isMuted = false;
+  let audioCtx = null;
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (_) {}
+  }
+
+  function stopAllMusic() {
+    try {
+      Object.values(players).forEach((a) => {
+        try { a.pause(); a.currentTime = 0; } catch (_) {}
+      });
+      if (customAudio) {
+        try { customAudio.pause(); customAudio.currentTime = 0; } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  function playMusic(filename, fromStart = true, fallback = null) {
+    unlockAudio();
+    if (filename) activeTrack = filename;
+    try { if (trackSelect) trackSelect.value = activeTrack; } catch (_) {}
+    stopAllMusic();
+    if (isMuted) return;
+    try {
+      if (customAudio) {
+        if (fromStart) customAudio.currentTime = 0;
+        customAudio.volume = 0.9;
+        customAudio.play().catch(() => {});
+        return;
+      }
+      const target = players[activeTrack];
+      if (target) {
+        if (fromStart) { try { target.currentTime = 0; } catch (_) {} }
+        target.volume = 0.9;
+        const p = target.play();
+        if (p && p.catch) {
+          p.catch(() => {
+            if (fallback && players[fallback] && fallback !== activeTrack) {
+              try {
+                players[fallback].currentTime = 0;
+                players[fallback].volume = 0.85;
+                players[fallback].play().catch(() => {});
+              } catch (_) {}
+            }
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function sfx(freq, dur, type = 'sawtooth', vol = 0.08, slideTo = null) {
+    if (isMuted) return;
+    unlockAudio();
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, now);
+      if (slideTo !== null) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + dur);
+    } catch (_) {}
+  }
+
+  audioFileInput.addEventListener('change', () => {
+    try {
+      const file = audioFileInput.files && audioFileInput.files[0];
+      if (!file) return;
+      if (customAudio) {
+        try { customAudio.pause(); URL.revokeObjectURL(customAudio.src); } catch (_) {}
+      }
+      customAudio = new Audio(URL.createObjectURL(file));
+      customAudio.loop = true;
+      audioStatus.textContent = '✅ Local: ' + file.name;
+      if (running) playMusic(activeTrack, true);
+    } catch (_) {}
+  });
+
+  trackSelect.addEventListener('change', () => {
+    if (customAudio) {
+      try { customAudio.pause(); URL.revokeObjectURL(customAudio.src); } catch (_) {}
+      customAudio = null;
+      audioStatus.textContent = 'Pistas: incursion_cinematic / doiwannaknow / endoftheworld + base';
+    }
+    if (running) playMusic(trackSelect.value, true);
+    else activeTrack = trackSelect.value;
+  });
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    if (isMuted) stopAllMusic();
+  });
+
+  // --- PARTÍCULAS Y TEMBLOR ---
+  let shake = 0;
+  let particles = [];
+  let tGlobal = 0;
+  let lastTime = 0;
+  let mode = null;
+  let running = false;
+  let keys = {};
+  let projBtnRef = null;
+  let strongBtnRef = null;
+  let shieldBtnRef = null;
+
+  function addShake(amt) { shake = Math.max(shake, amt); }
+  function spawnParticles(x, y, color, count = 12, speed = 180, size = 3) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.45, maxLife: 0.8,
+        color, size: size * (0.6 + Math.random() * 0.9)
+      });
+    }
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+  function drawParticles() {
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function makeBtn(html, cls, onDown, onUp) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tbtn ' + (cls || '');
+    b.innerHTML = html;
+    const down = (e) => { e.preventDefault(); unlockAudio(); b.classList.add('pressed'); if (onDown) onDown(); };
+    const up = (e) => { e.preventDefault(); b.classList.remove('pressed'); if (onUp) onUp(); };
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+    return b;
+  }
+
+  function finishScreen(title, desc) {
+    running = false;
+    controls.style.display = 'none';
+    menuCard.classList.add('hidden');
+    endCard.classList.remove('hidden');
+    endTitle.textContent = title;
+    endDesc.textContent = desc;
+    overlay.style.display = 'flex';
+  }
+
+  function drawSubtitleBox(speaker, text, accentColor) {
+    if (!text) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.88)';
+    ctx.strokeStyle = accentColor || '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(44, H - 68, W - 88, 52, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = accentColor || '#facc15';
+    ctx.font = '900 12px Inter, system-ui, sans-serif';
+    ctx.fillText(speaker.toUpperCase(), 62, H - 48);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 14px Inter, system-ui, sans-serif';
+    ctx.fillText(text, 62, H - 28);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // MODO 1: CÍCLOPE (Historia & Infinito)
+  // =========================================================================
+  let cyc = {};
+  function initCyclops(isStory) {
+    cyc = {
+      story: isStory, x: 110, y: 245, hp: 100, angle: -8, recoil: 0,
+      beamTime: 0, beamPower: 0, charge: 0, charging: false,
+      timeLeft: 60, score: 0, best: 0, spawnTimer: 1.0,
+      sentinels: [], enemyShots: [], shipX: 160, shipY: 110,
+      readyToSacrifice: false, cinematic: false, cinTime: 0,
+      flash: 0, visorRemoved: false, planetChunks: [],
+      wave: 1, waveKills: 0, waveTarget: 6, strongCdMax: 18, strongCd: 0
+    };
+    try { cyc.best = Number(localStorage.getItem('inc_cyc_best') || 0); } catch (_) {}
+  }
+
+  function spawnSentinel() {
+    const flying = Math.random() > 0.45;
+    const waveBoost = cyc.story ? 0 : (cyc.wave - 1);
+    cyc.sentinels.push({
+      x: W + 40,
+      y: flying ? (85 + Math.random() * 120) : 230,
+      vx: flying ? -(62 + Math.random() * 42 + waveBoost * 9) : -(42 + Math.random() * 28 + waveBoost * 7),
+      hp: cyc.story ? 2 : 2 + Math.floor(waveBoost / 2),
+      flying, shootTimer: Math.max(0.75, (1.4 + Math.random() * 1.4) - waveBoost * 0.08), hitFlash: 0
+    });
+  }
+
+  function advanceInfWave() {
+    cyc.wave++; cyc.waveKills = 0; cyc.waveTarget = 6 + (cyc.wave - 1) * 3;
+    cyc.hp = Math.min(100, cyc.hp + 15);
+    sfx(520, 0.25, 'triangle', 0.1, 880);
+  }
+
+  function triggerStrongBeam() {
+    if (cyc.story || cyc.cinematic || cyc.strongCd > 0) return;
+    cyc.cinematic = true; cyc.cinTime = 0; cyc.visorRemoved = false;
+    cyc.charging = false; cyc.charge = 0; cyc.strongCd = cyc.strongCdMax;
+    playMusic('power.mp3', true); addShake(10); sfx(140, 2.2, 'sawtooth', 0.14, 55);
+    if (cyc.sentinels.length < 5) {
+      for (let i = cyc.sentinels.length; i < 6; i++) {
+        cyc.sentinels.push({
+          x: 380 + Math.random() * 340, y: 80 + Math.random() * 165,
+          vx: -14, hp: 99, flying: i % 2 === 0, shootTimer: 99, hitFlash: 0
+        });
+      }
+    }
+    if (strongBtnRef) { strongBtnRef.classList.remove('ready'); strongBtnRef.innerHTML = `🔥<span>${cyc.strongCdMax}s</span>`; }
+  }
+
+  function fireCyclops() {
+    if (cyc.cinematic) return;
+    if (cyc.story && cyc.readyToSacrifice) {
+      cyc.cinematic = true; cyc.cinTime = 0; cyc.visorRemoved = false; cyc.planetChunks = [];
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2, spd = 25 + Math.random() * 95;
+        cyc.planetChunks.push({ x: 0, y: 0, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 4 + Math.random() * 14, color: i % 2 === 0 ? '#ea580c' : '#7f1d1d' });
+      }
+      playMusic('power.mp3', true); addShake(10); sfx(140, 2.2, 'sawtooth', 0.14, 55);
+      for (let i = 0; i < 7; i++) {
+        cyc.sentinels.push({ x: 420 + Math.random() * 300, y: 80 + Math.random() * 165, vx: -14, hp: 99, flying: i % 2 === 0, shootTimer: 99, hitFlash: 0 });
+      }
+      if (projBtnRef) { projBtnRef.classList.remove('ready'); projBtnRef.innerHTML = '⚡<span>PROYECTARSE</span>'; }
+      return;
+    }
+
+    cyc.beamPower = Math.max(0.35, cyc.charge);
+    cyc.charge = 0; cyc.beamTime = 0.26; cyc.recoil = 10 * cyc.beamPower;
+    addShake(4 * cyc.beamPower); sfx(260, 0.22, 'sawtooth', 0.1, 120);
+
+    const rad = cyc.angle * Math.PI / 180;
+    const ox = cyc.x + 18, oy = cyc.y - 34;
+    const ex = ox + Math.cos(rad) * 780, ey = oy + Math.sin(rad) * 780;
+
+    for (let i = cyc.sentinels.length - 1; i >= 0; i--) {
+      const s = cyc.sentinels[i], cx = s.x, cy = s.y - 10;
+      const len2 = (ex - ox) ** 2 + (ey - oy) ** 2;
+      const t = Math.max(0, Math.min(1, ((cx - ox) * (ex - ox) + (cy - oy) * (ey - oy)) / len2));
+      const dist = Math.hypot(cx - (ox + t * (ex - ox)), cy - (oy + t * (ey - oy)));
+      if (dist < 34 + 14 * cyc.beamPower) {
+        s.hp -= (cyc.beamPower > 0.7 ? 2 : 1); s.hitFlash = 0.14;
+        spawnParticles(cx, cy, '#ff4d4d', 10, 160, 3);
+        if (s.hp <= 0) {
+          spawnParticles(cx, cy, '#c084fc', 20, 220, 4);
+          spawnParticles(cx, cy, '#fde047', 12, 180, 3);
+          cyc.sentinels.splice(i, 1); cyc.score += 10;
+          if (!cyc.story && cyc.score > cyc.best) {
+            cyc.best = cyc.score;
+            try { localStorage.setItem('inc_cyc_best', String(cyc.best)); } catch (_) {}
+          }
+          if (!cyc.story) { cyc.waveKills++; if (cyc.waveKills >= cyc.waveTarget) advanceInfWave(); }
+          sfx(95, 0.2, 'square', 0.09, 40);
+        }
+      }
+    }
+  }
+
+  function updateCyclops(dt) {
+    if (cyc.recoil > 0) cyc.recoil = Math.max(0, cyc.recoil - 45 * dt);
+    if (cyc.beamTime > 0) cyc.beamTime = Math.max(0, cyc.beamTime - dt);
+    if (!cyc.story && !cyc.cinematic && cyc.strongCd > 0) cyc.strongCd = Math.max(0, cyc.strongCd - dt);
+    if (!cyc.story && strongBtnRef) {
+      if (cyc.strongCd <= 0 && !cyc.cinematic) { strongBtnRef.classList.add('ready'); strongBtnRef.innerHTML = '🔥<span>RAYO FUERTE</span>'; }
+      else { strongBtnRef.classList.remove('ready'); strongBtnRef.innerHTML = `🔥<span>${Math.ceil(cyc.strongCd)}s</span>`; }
+    }
+
+    if (cyc.cinematic) {
+      cyc.cinTime += dt;
+      if (cyc.cinTime >= 1.8 && !cyc.visorRemoved) {
+        cyc.visorRemoved = true; addShake(18);
+        spawnParticles(cyc.x + 16, cyc.y - 42, '#ff1e27', 30, 260, 5);
+        sfx(110, 2.8, 'sawtooth', 0.16, 42);
+      }
+      if (cyc.cinTime >= 1.8 && cyc.cinTime < 5.5) {
+        addShake(10 + Math.sin(tGlobal * 35) * 4);
+        if (cyc.story) { cyc.shipX += 58 * dt; cyc.shipY -= 18 * dt; }
+        for (let i = cyc.sentinels.length - 1; i >= 0; i--) {
+          const s = cyc.sentinels[i];
+          if (Math.random() < 0.08 || cyc.cinTime > 4.2) {
+            spawnParticles(s.x, s.y, '#c084fc', 16, 220, 4);
+            spawnParticles(s.x, s.y, '#fde047', 12, 180, 3);
+            cyc.sentinels.splice(i, 1);
+            if (!cyc.story) {
+              cyc.score += 10;
+              if (cyc.score > cyc.best) { cyc.best = cyc.score; try { localStorage.setItem('inc_cyc_best', String(cyc.best)); } catch (_) {} }
+            }
+          }
+        }
+        if (Math.random() < 0.8) spawnParticles(400 + Math.random() * 340, 50 + Math.random() * 240, '#ff3b30', 4, 240, 4);
+      }
+      if (!cyc.story && cyc.cinTime >= 5.5) {
+        cyc.cinematic = false; cyc.visorRemoved = false; cyc.cinTime = 0; cyc.sentinels = []; cyc.enemyShots = [];
+        advanceInfWave(); return;
+      }
+      if (cyc.cinTime >= 5.5) {
+        addShake(cyc.cinTime < 8.5 ? 12 : 4);
+        for (const c of cyc.planetChunks) { c.x += c.vx * dt; c.y += c.vy * dt; }
+      }
+      if (cyc.cinTime > 9.2) cyc.flash = Math.min(1, (cyc.cinTime - 9.2) / 1.5);
+      if (cyc.cinTime > 10.8) finishScreen('Sacrificio completado', 'Cíclope se quitó el visor y destruyó a todos los Centinelas mientras el X-Jet escapó al espacio y el planeta explotó.');
+      hudStatus.textContent = cyc.cinTime < 5.5 ? '¡PROYECCIÓN FINAL!' : 'X-Jet escapando...';
+      hudExtra.style.display = 'none';
+      return;
+    }
+
+    if (cyc.charging && !(cyc.story && cyc.readyToSacrifice)) cyc.charge = Math.min(1, cyc.charge + 0.9 * dt);
+    if (keys.up) cyc.angle = Math.max(-42, cyc.angle - 62 * dt);
+    if (keys.down) cyc.angle = Math.min(18, cyc.angle + 62 * dt);
+
+    if (cyc.story && !cyc.readyToSacrifice) {
+      cyc.timeLeft -= dt;
+      if (cyc.timeLeft <= 0) {
+        cyc.timeLeft = 0; cyc.readyToSacrifice = true;
+        if (projBtnRef) { projBtnRef.classList.add('ready'); projBtnRef.innerHTML = '⚡<span>PROYECTARSE (FINAL)</span>'; }
+        sfx(660, 0.3, 'triangle', 0.12, 990);
+      }
+    }
+
+    cyc.spawnTimer -= dt;
+    if (cyc.spawnTimer <= 0) {
+      cyc.spawnTimer = cyc.story ? 1.55 : Math.max(0.48, 1.55 - (cyc.wave - 1) * 0.14);
+      spawnSentinel();
+    }
+
+    for (let i = cyc.sentinels.length - 1; i >= 0; i--) {
+      const s = cyc.sentinels[i]; s.x += s.vx * dt;
+      if (s.hitFlash > 0) s.hitFlash -= dt;
+      s.shootTimer -= dt;
+      if (s.shootTimer <= 0 && s.x < W - 40 && s.x > 160) {
+        s.shootTimer = 2.0 + Math.random() * 1.4;
+        const dx = cyc.x - s.x, dy = (cyc.y - 20) - s.y, dist = Math.max(1, Math.hypot(dx, dy));
+        cyc.enemyShots.push({ x: s.x - 14, y: s.y - 8, vx: (dx / dist) * 260, vy: (dy / dist) * 260 });
+      }
+      if (s.x < -50) cyc.sentinels.splice(i, 1);
+    }
+
+    for (let i = cyc.enemyShots.length - 1; i >= 0; i--) {
+      const e = cyc.enemyShots[i]; e.x += e.vx * dt; e.y += e.vy * dt;
+      if (Math.hypot(e.x - cyc.x, e.y - (cyc.y - 24)) < 24) {
+        cyc.hp = Math.max(0, cyc.hp - 12); spawnParticles(e.x, e.y, '#ef4444', 8, 130, 3);
+        cyc.enemyShots.splice(i, 1); addShake(7); sfx(120, 0.14, 'sawtooth', 0.1, 60);
+      } else if (e.x < -20 || e.y > H + 20) cyc.enemyShots.splice(i, 1);
+    }
+
+    if (cyc.hp <= 0) finishScreen('Cíclope cayó', `Puntaje: ${cyc.score}. Los Centinelas rompieron la línea defensiva.`);
+    hudStatus.textContent = cyc.story
+      ? (cyc.readyToSacrifice ? '¡PULSA PROYECTARSE (FINAL)!' : `Historia · ${Math.ceil(cyc.timeLeft)}s · HP: ${cyc.hp}`)
+      : `Infinito · Oleada ${cyc.wave} · Pts: ${cyc.score} · Récord: ${cyc.best}`;
+    hudExtra.style.display = 'inline-block'; hudExtra.textContent = `HP: ${cyc.hp}`;
+  }
+
+  function drawCyclopsSprite(x, y, angle, recoil, firing, takingOffVisor) {
+    ctx.save(); ctx.translate(x - recoil, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0, 26, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-13, 0, 10, 22); ctx.fillRect(3, 0, 10, 22);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-15, 16, 13, 9); ctx.fillRect(3, 16, 13, 9);
+    ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.roundRect(-14, -30, 28, 34, 6); ctx.fill();
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-14, -4, 28, 5);
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -1, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-11, -28); ctx.lineTo(11, -4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(11, -28); ctx.lineTo(-11, -4); ctx.stroke();
+    if (takingOffVisor) {
+      ctx.fillStyle = '#1e40af'; ctx.fillRect(-18, -38, 12, 8); ctx.fillRect(8, -38, 12, 8);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-10, -44, 7, 8); ctx.fillRect(6, -44, 7, 8);
+    } else {
+      ctx.fillStyle = '#1e40af'; ctx.fillRect(8, -26, 12, 8);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(16, -28, 6, 10);
+    }
+    ctx.save(); ctx.translate(2, -41); ctx.rotate((angle * 0.25) * Math.PI / 180);
+    ctx.fillStyle = '#f3c69f'; ctx.beginPath(); ctx.roundRect(-10, -10, 20, 20, 6); ctx.fill();
+    ctx.fillStyle = '#4a2c18';
+    ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-10, -14); ctx.lineTo(2, -16); ctx.lineTo(12, -11); ctx.lineTo(10, -4); ctx.closePath(); ctx.fill();
+    if (!cyc.visorRemoved) {
+      const shiftY = takingOffVisor ? Math.min(8, cyc.cinTime * 4.5) : 0;
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-4, -5 + shiftY, 17, 9);
+      ctx.fillStyle = firing ? '#ffffff' : '#ff1e27'; ctx.fillRect(-1, -3 + shiftY, 14, 5);
+    } else {
+      ctx.shadowColor = '#ff1e27'; ctx.shadowBlur = 22;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -3, 12, 6); ctx.shadowBlur = 0;
+    }
+    ctx.restore(); ctx.restore();
+  }
+
+  function drawSentinelSprite(s) {
+    ctx.save(); ctx.translate(s.x, s.y);
+    const fl = s.hitFlash > 0;
+    if (s.flying) {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.beginPath(); ctx.moveTo(-8, 22); ctx.lineTo(0, 36 + Math.sin(tGlobal * 30) * 6); ctx.lineTo(8, 22); ctx.fill();
+    }
+    ctx.fillStyle = fl ? '#ffffff' : '#581c87'; ctx.fillRect(-14, 8, 10, 24); ctx.fillRect(4, 8, 10, 24);
+    ctx.fillStyle = fl ? '#ffffff' : '#7e22ce'; ctx.beginPath(); ctx.roundRect(-22, -28, 44, 40, 8); ctx.fill();
+    ctx.strokeStyle = '#d8b4fe'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = fl ? '#ffffff' : '#9333ea'; ctx.fillRect(-29, -26, 10, 18); ctx.fillRect(19, -26, 10, 18);
+    ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(-24, -10, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(24, -10, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, -10, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = fl ? '#ffffff' : '#6b21a8'; ctx.beginPath(); ctx.roundRect(-12, -46, 24, 20, 5); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(-10, -39, 16, 5);
+    ctx.restore();
+  }
+
+  function drawCyclopsScene() {
+    if (cyc.cinematic && cyc.cinTime >= 5.5) {
+      ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f8fafc';
+      for (let i = 0; i < 60; i++) ctx.fillRect((i * 97) % W, (i * 53) % H, (i % 3 === 0 ? 2 : 1), (i % 3 === 0 ? 2 : 1));
+      const pX = 240, pY = 200, tExp = cyc.cinTime - 5.5;
+      ctx.save(); ctx.translate(pX, pY);
+      if (tExp < 1.2) {
+        const pg = ctx.createRadialGradient(-20, -20, 10, 0, 0, 88);
+        pg.addColorStop(0, '#fef08a'); pg.addColorStop(0.5, '#ea580c'); pg.addColorStop(1, '#450a0a');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, 82, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = `rgba(253, 224, 71, ${Math.max(0, 1 - (tExp - 1.2) / 3.5)})`;
+        ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 80 + (tExp - 1.2) * 140, 0, Math.PI * 2); ctx.stroke();
+        for (const c of cyc.planetChunks) { ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+      const jX = 360 + tExp * 75, jY = 170 - tExp * 22;
+      ctx.save(); ctx.translate(jX, jY);
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(-26, 4); ctx.lineTo(36, 0); ctx.lineTo(-10, -10); ctx.lineTo(-26, -6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(10, -2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(-30, 0, 6 + Math.random() * 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if (cyc.flash > 0) { ctx.fillStyle = `rgba(255, 244, 214, ${cyc.flash})`; ctx.fillRect(0, 0, W, H); }
+      return;
+    }
+
+    let camZoom = 1, camFocusX = W / 2, camFocusY = H / 2;
+    if (cyc.cinematic && cyc.cinTime < 5.5) {
+      if (cyc.cinTime < 1.8) {
+        const p = Math.min(1, cyc.cinTime / 1.45), ease = p * p * (3 - 2 * p);
+        camZoom = 1 + ease * 2.15;
+        camFocusX = (W / 2) + ((cyc.x + 12) - (W / 2)) * ease;
+        camFocusY = (H / 2) + ((cyc.y - 42) - (H / 2)) * ease;
+      } else {
+        const snap = Math.min(1, (cyc.cinTime - 1.8) / 0.28), easeOut = 1 - Math.pow(1 - snap, 3);
+        camZoom = 3.15 - easeOut * 2.15;
+        camFocusX = (cyc.x + 12) + ((W / 2) - (cyc.x + 12)) * easeOut;
+        camFocusY = (cyc.y - 42) + ((H / 2) - (cyc.y - 42)) * easeOut;
+      }
+    }
+
+    ctx.save();
+    if (camZoom !== 1) { ctx.translate(W / 2, H / 2); ctx.scale(camZoom, camZoom); ctx.translate(-camFocusX, -camFocusY); }
+    const progress = cyc.story ? Math.min(1, (60 - cyc.timeLeft) / 60) : 0.35;
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, cyc.cinematic ? '#450a0a' : '#1e1b4b');
+    grad.addColorStop(0.55, progress > 0.6 ? '#9a3412' : '#312e81');
+    grad.addColorStop(1, '#dc2626');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    if (cyc.story) {
+      ctx.save(); ctx.translate(cyc.shipX, cyc.shipY + Math.sin(tGlobal * 3) * 4);
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(-26, 4); ctx.lineTo(34, 0); ctx.lineTo(-10, -10); ctx.lineTo(-26, -6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(10, -2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(-28, 0, 5 + Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(0, 270, W, 90);
+    ctx.fillStyle = '#292524'; ctx.fillRect(0, 266, W, 8);
+    const rad = cyc.angle * Math.PI / 180;
+    const ox = cyc.x - cyc.recoil + 16, oy = cyc.y - 42;
+    if (!cyc.cinematic) {
+      ctx.strokeStyle = 'rgba(255, 80, 80, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(rad) * 260, oy + Math.sin(rad) * 260); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const s of cyc.sentinels) drawSentinelSprite(s);
+    for (const e of cyc.enemyShots) {
+      ctx.fillStyle = '#ff2a5f'; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(e.x, e.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    drawCyclopsSprite(cyc.x, cyc.y, cyc.angle, cyc.recoil, cyc.beamTime > 0 || (cyc.cinematic && cyc.visorRemoved), cyc.cinematic && !cyc.visorRemoved);
+    if (cyc.cinematic && cyc.cinTime < 1.8) {
+      const chargeGlow = Math.min(1, cyc.cinTime / 1.5);
+      ctx.save(); ctx.shadowColor = '#ff0022'; ctx.shadowBlur = 14 + chargeGlow * 28;
+      ctx.fillStyle = '#ff1e27'; ctx.beginPath(); ctx.arc(cyc.x + 6, cyc.y - 42, 4 + chargeGlow * 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cyc.x + 6, cyc.y - 42, 1.8 + chargeGlow * 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if (cyc.charging && !cyc.cinematic) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cyc.x - 28, cyc.y - 68, 56, 8);
+      ctx.fillStyle = cyc.charge > 0.7 ? '#ff1e27' : '#facc15'; ctx.fillRect(cyc.x - 28, cyc.y - 68, 56 * cyc.charge, 8);
+    }
+    if (cyc.beamTime > 0 || (cyc.cinematic && cyc.visorRemoved)) {
+      const w = cyc.cinematic ? (160 + Math.sin(tGlobal * 45) * 28) : (10 + 18 * cyc.beamPower);
+      const a = cyc.cinematic ? (-4 * Math.PI / 180) : rad;
+      ctx.save(); ctx.shadowColor = '#ff0022'; ctx.shadowBlur = 24;
+      ctx.strokeStyle = '#ff1e27'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(a) * 820, oy + Math.sin(a) * 820); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.38;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(a) * 820, oy + Math.sin(a) * 820); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    if (cyc.flash > 0) { ctx.fillStyle = `rgba(255, 244, 214, ${cyc.flash})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  // =========================================================================
+  // MODO 2: SPIDER-MAN vs. MAGNETO
+  // =========================================================================
+  let sp = {}, lastWebBtnShown = false;
+  function initSpidey(isInf = false) {
+    lastWebBtnShown = false;
+    let bestH = 0;
+    try { bestH = Number(localStorage.getItem('inc_spidey_best') || 0); } catch (_) {}
+    sp = {
+      inf: isInf, x: 160, y: 290, vx: 0, vy: 0, camY: 0, anchor: null, webActive: false,
+      topY: -1750, debris: [], highestDebrisY: 210, hazards: [], hazTimer: 2.2,
+      heightM: 0, bestH, diff: 1,
+      magX: 460, magY: -1815, bombX: 505, bombY: -1800,
+      phase: 'climb', cinTime: 0, webTipX: 0, webTipY: 0, whiteout: 0, planetCrack: 0
+    };
+    for (let i = 0; i < 34; i++) {
+      const dy = 210 - i * 58;
+      sp.debris.push({ x: 110 + (i % 3) * 215 + (Math.random() * 54 - 27), y: dy, w: 76 + Math.random() * 34, h: 20 });
+      sp.highestDebrisY = Math.min(sp.highestDebrisY, dy);
+    }
+  }
+  function showLastWebButton() {
+    if (lastWebBtnShown) return;
+    lastWebBtnShown = true; rightPad.innerHTML = '';
+    rightPad.appendChild(makeBtn('🕸️<span>ÚLTIMA TELARAÑA</span>', 'tbtn-lastweb', () => {
+      if (sp.phase === 'standoff') {
+        sp.phase = 'final_cin'; sp.cinTime = 0; sp.webTipX = sp.x; sp.webTipY = sp.y - 10;
+        rightPad.innerHTML = ''; leftPad.innerHTML = ''; sfx(580, 0.25, 'triangle', 0.1, 220);
+      }
+    }, null));
+  }
+  function spideyWebDown() {
+    if (sp.phase !== 'climb') return;
+    let best = null, bestScore = Infinity;
+    for (const d of sp.debris) {
+      if (d.y < sp.y - 10 && d.y > sp.y - 250) {
+        const dist = Math.hypot(d.x - sp.x, d.y - sp.y);
+        if (dist < bestScore) { bestScore = dist; best = { x: d.x, y: d.y }; }
+      }
+    }
+    if (!best) best = { x: sp.magX, y: sp.magY + 40 };
+    sp.anchor = best; sp.webActive = true; sfx(540, 0.08, 'triangle', 0.07, 320);
+  }
+  function updateSpidey(dt) {
+    if (sp.phase === 'climb') {
+      if (keys.left) sp.vx -= 360 * dt;
+      if (keys.right) sp.vx += 360 * dt;
+      if (sp.webActive && sp.anchor) {
+        const dx = sp.anchor.x - sp.x, dy = sp.anchor.y - sp.y, dist = Math.max(1, Math.hypot(dx, dy));
+        sp.vx += (dx / dist) * 620 * dt; sp.vy += (dy / dist) * 820 * dt;
+      } else sp.vy += 420 * dt;
+      sp.vx *= 0.96; sp.vy *= 0.96;
+      sp.x = Math.max(26, Math.min(W - 26, sp.x + sp.vx * dt)); sp.y += sp.vy * dt;
+      if (sp.y > 315) { sp.y = 315; sp.vy = 0; }
+      sp.camY += ((sp.y - 210) - sp.camY) * 0.1;
+      const curH = Math.max(0, Math.round(290 - sp.y));
+      if (sp.inf) {
+        if (curH > sp.heightM) {
+          sp.heightM = curH;
+          if (sp.heightM > sp.bestH) {
+            sp.bestH = sp.heightM;
+            try { localStorage.setItem('inc_spidey_best', String(sp.bestH)); } catch (_) {}
+          }
+        }
+        sp.diff = 1 + Math.floor(sp.heightM / 350) * 0.35;
+        // Generar más plataformas infinitamente hacia arriba
+        while (sp.highestDebrisY > sp.y - 650) {
+          sp.highestDebrisY -= 58 + Math.min(26, sp.diff * 5);
+          const col = Math.floor(Math.random() * 3);
+          const w = Math.max(46, 86 - sp.diff * 6);
+          sp.debris.push({ x: 110 + col * 215 + (Math.random() * 64 - 32), y: sp.highestDebrisY, w, h: 20 });
+        }
+        // Limpiar plataformas muy abajo
+        if (sp.debris.length > 60) sp.debris = sp.debris.filter(d => d.y < sp.y + 420);
+        // Magneto lanza vigas metálicas desde arriba (cada vez más rápido)
+        sp.magX = 380 + Math.sin(tGlobal * (1.2 + sp.diff * 0.3)) * 220;
+        sp.magY = sp.y - 260;
+        sp.hazTimer -= dt;
+        if (sp.hazTimer <= 0) {
+          sp.hazTimer = Math.max(0.55, 2.1 - sp.diff * 0.25);
+          sp.hazards.push({ x: sp.x + (Math.random() * 140 - 70), y: sp.y - 250, vy: 180 + sp.diff * 55, r: 12 });
+        }
+        for (let i = sp.hazards.length - 1; i >= 0; i--) {
+          const h = sp.hazards[i];
+          h.y += h.vy * dt;
+          if (Math.hypot(h.x - sp.x, h.y - sp.y) < 22) {
+            finishScreen('Spider-Man cayó', `Altura alcanzada: ${sp.heightM}m · Récord: ${sp.bestH}m. Una viga magnética de Magneto te derribó.`);
+            return;
+          }
+          if (h.y > sp.y + 260) sp.hazards.splice(i, 1);
+        }
+        hudStatus.textContent = `Spider-Man ∞ · Altura: ${sp.heightM}m · Récord: ${sp.bestH}m`;
+        hudExtra.style.display = 'inline-block'; hudExtra.textContent = `Dificultad x${sp.diff.toFixed(1)}`;
+      } else {
+        if (sp.y <= sp.topY + 80) { sp.phase = 'standoff'; sp.vx = 0; sp.vy = 0; sp.webActive = false; sp.anchor = null; showLastWebButton(); }
+        hudStatus.textContent = `Spider-Man · Altura: ${curH}m`;
+        hudExtra.style.display = 'inline-block'; hudExtra.textContent = '¡Llega a la bomba!';
+      }
+    } else if (sp.phase === 'standoff') {
+      sp.x += (195 - sp.x) * 0.1; sp.y += ((sp.magY + 42) - sp.y) * 0.1;
+      sp.magX = 520; sp.magY = -1815; sp.bombX = 595; sp.bombY = -1800;
+      sp.camY += ((sp.magY - 155) - sp.camY) * 0.12;
+      hudStatus.textContent = '¡PULSA ÚLTIMA TELARAÑA!'; hudExtra.textContent = 'Frente a Magneto';
+    } else if (sp.phase === 'final_cin') {
+      sp.cinTime += dt; const t = sp.cinTime;
+      hudStatus.textContent = `No puedes cambiar el destino · ${Math.max(0, 18 - t).toFixed(0)}s`;
+      hudExtra.textContent = 'Cinemática final';
+      const baseCam = sp.magY - 155;
+      if (t < 3.5) {
+        const p = Math.min(1, t / 2.0);
+        sp.webTipX = sp.x + ((sp.bombX - 52) - sp.x) * p;
+        sp.webTipY = (sp.y - 12) + (sp.bombY - (sp.y - 12)) * p;
+        if (t > 1.1) { sp.bombX += 32 * dt; sp.bombY -= 16 * dt; }
+        sp.camY += (baseCam - sp.camY) * 0.12;
+      } else if (t < 7.5) {
+        sp.bombX -= 88 * dt; sp.bombY += 68 * dt; sp.y += 22 * dt;
+        sp.camY += (((sp.y + sp.magY) * 0.5 - 165) - sp.camY) * 0.08; addShake(3.5);
+      } else {
+        sp.y += 24 * dt; sp.bombX -= 18 * dt; sp.bombY += 16 * dt;
+        sp.camY += ((sp.y - 170) - sp.camY) * 0.06;
+        sp.planetCrack = Math.min(1, (t - 7.5) / 8.5);
+        addShake(3 + sp.planetCrack * 9);
+        if (Math.random() < 0.75) spawnParticles(Math.random() * W, Math.random() * H, Math.random() > 0.5 ? '#e879f9' : '#f97316', 2, 140, 4);
+        if (t > 15.2) sp.whiteout = Math.min(1, (t - 15.2) / 2.5);
+      }
+      if (t >= 18.0) finishScreen('No puedes cambiar el destino', 'Magneto activó y arrojó la bomba de incursión mientras Spider-Man caía lentamente viendo su mundo desintegrarse.');
+    }
+  }
+  function drawSpideySprite(x, y, swinging) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(swinging ? -0.25 : Math.sin(tGlobal * 4) * 0.08);
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-10, 6, 8, 16); ctx.fillRect(2, 6, 8, 16);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(-11, 16, 9, 9); ctx.fillRect(2, 16, 9, 9);
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.roundRect(-12, -14, 24, 22, 6); ctx.fill();
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-12, -4, 4, 12); ctx.fillRect(8, -4, 4, 12);
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -24, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-8, -26); ctx.lineTo(-2, -23); ctx.lineTo(-6, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -26); ctx.lineTo(2, -23); ctx.lineTo(6, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawMagnetoDetailed(x, y, scale = 1, powerGlow = 0) {
+    ctx.save(); ctx.translate(x, y + Math.sin(tGlobal * 3) * 4); ctx.scale(scale, scale);
+    // Capa fluida con sombreado
+    const capeGrad = ctx.createLinearGradient(0, -28, 0, 42);
+    capeGrad.addColorStop(0, '#991b1b'); capeGrad.addColorStop(1, '#450a0a');
+    ctx.fillStyle = capeGrad;
+    ctx.beginPath(); ctx.moveTo(-22, -24); ctx.lineTo(22, -24); ctx.lineTo(38 + Math.sin(tGlobal * 5) * 5, 38); ctx.lineTo(-36 + Math.sin(tGlobal * 4.5) * 4, 34); ctx.closePath(); ctx.fill();
+    // Armadura pectoral morada metálica
+    const bodyGrad = ctx.createLinearGradient(-16, -22, 16, 18);
+    bodyGrad.addColorStop(0, '#7e22ce'); bodyGrad.addColorStop(0.5, '#581c87'); bodyGrad.addColorStop(1, '#3b0764');
+    ctx.fillStyle = bodyGrad; ctx.beginPath(); ctx.roundRect(-16, -22, 32, 38, 7); ctx.fill();
+    // Cinturón y hombreras carmesí
+    ctx.fillStyle = '#b91c1c'; ctx.fillRect(-16, 6, 32, 6);
+    ctx.beginPath(); ctx.ellipse(-18, -18, 9, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(18, -18, 9, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+    // Brazos levantados canalizando magnetismo
+    ctx.strokeStyle = '#581c87'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(-30, -24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18, -14); ctx.lineTo(30, -24); ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.arc(-30, -24, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(30, -24, 5, 0, Math.PI * 2); ctx.fill();
+    // Botas
+    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-13, 16, 9, 20); ctx.fillRect(4, 16, 9, 20);
+    // Cabeza y casco icónico con cuernos laterales y visera
+    ctx.fillStyle = '#f3c69f'; ctx.beginPath(); ctx.arc(0, -34, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath(); ctx.arc(0, -36, 13, Math.PI * 0.9, Math.PI * 2.1); ctx.lineTo(14, -26); ctx.lineTo(8, -28); ctx.lineTo(6, -34); ctx.lineTo(-6, -34); ctx.lineTo(-8, -28); ctx.lineTo(-14, -26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6; ctx.stroke();
+    // Ojos brillantes blancos
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(-5, -36, 4, 2.5); ctx.fillRect(2, -36, 4, 2.5);
+    // Anillos magnéticos alrededor de sus manos
+    if (powerGlow > 0) {
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.5 + powerGlow * 0.5})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(-30, -24, 10 + Math.sin(tGlobal * 14) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(30, -24, 10 + Math.cos(tGlobal * 14) * 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawSpideyScene() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0f0c29'); g.addColorStop(0.5, '#3b0764'); g.addColorStop(1, '#9a3412');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.arc(W * 0.68, 70, 150, 0, Math.PI * 2);
+    const pg = ctx.createRadialGradient(W * 0.62, 40, 20, W * 0.68, 70, 155);
+    pg.addColorStop(0, '#fde047'); pg.addColorStop(0.55, '#ea580c'); pg.addColorStop(1, '#450a0a');
+    ctx.fillStyle = pg; ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(30, 120, 75, 240); ctx.fillRect(140, 180, 60, 180); ctx.fillRect(540, 110, 90, 250); ctx.fillRect(660, 160, 80, 200);
+    ctx.save(); ctx.translate(0, -sp.camY);
+    for (const d of sp.debris) {
+      ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(d.x - d.w / 2, d.y, d.w, d.h, 5); ctx.fill();
+      ctx.fillStyle = '#64748b'; ctx.fillRect(d.x - d.w / 2 + 4, d.y + 3, d.w - 8, 5);
+    }
+    drawMagnetoDetailed(sp.magX, sp.magY, 1, 0.7);
+    if (sp.inf && sp.hazards) {
+      for (const h of sp.hazards) {
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(tGlobal * 6);
+        ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
+        ctx.fillRect(-16, -5, 32, 10); ctx.strokeRect(-16, -5, 32, 10);
+        ctx.restore();
+      }
+    }
+    if (!sp.inf) {
+      ctx.save(); ctx.strokeStyle = 'rgba(240, 171, 252, 0.75)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(sp.bombX, sp.bombY, 28 + Math.sin(tGlobal * 10) * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowColor = '#d946ef'; ctx.shadowBlur = 26;
+      ctx.fillStyle = '#a21caf'; ctx.beginPath(); ctx.arc(sp.bombX, sp.bombY, 20 + Math.sin(tGlobal * 14) * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fdf4ff'; ctx.beginPath(); ctx.arc(sp.bombX, sp.bombY, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if (sp.webActive && sp.anchor) { ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sp.x, sp.y - 10); ctx.lineTo(sp.anchor.x, sp.anchor.y); ctx.stroke(); }
+    if (sp.phase === 'final_cin' && sp.cinTime < 4.5) { ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sp.x, sp.y - 10); ctx.lineTo(sp.webTipX, sp.webTipY); ctx.stroke(); }
+    drawSpideySprite(sp.x, sp.y, sp.webActive || sp.phase === 'final_cin');
+    ctx.restore();
+    if (sp.planetCrack > 0) { ctx.fillStyle = `rgba(162, 28, 175, ${sp.planetCrack * 0.35})`; ctx.fillRect(0, 0, W, H); }
+    if (sp.whiteout > 0) { ctx.fillStyle = `rgba(255, 255, 255, ${sp.whiteout})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  // =========================================================================
+  // MODO 3: THOR vs. DOCTOR DOOM
+  // =========================================================================
+  let th = {};
+  function initThor() {
+    th = { x: 150, y: 270, vy: 0, onGround: true, hp: 100, doomX: 590, doomY: 258, doomHp: 100, doomDir: 1, bolts: [], blasts: [], timeLeft: 60, attackTimer: 0.95, phase: 'fight', clashTime: 0, outcomeTime: 0, ashes: [] };
+  }
+  function thorStormbreaker() {
+    if (th.phase !== 'fight') return;
+    for (let i = th.blasts.length - 1; i >= 0; i--) {
+      const bl = th.blasts[i];
+      if (Math.hypot(bl.x - (th.x + 28), bl.y - (th.y - 20)) < 85) { spawnParticles(bl.x, bl.y, '#fde047', 12, 180, 3); th.blasts.splice(i, 1); sfx(820, 0.09, 'triangle', 0.09, 440); }
+    }
+    th.bolts.push({ x: th.x + 30, y: th.y - 26, vx: 560, dmg: 12 });
+    spawnParticles(th.x + 28, th.y - 26, '#fde047', 8, 150, 3); sfx(680, 0.12, 'sawtooth', 0.08, 320);
+  }
+  function thorGoldenBolt() {
+    if (th.phase !== 'fight') return;
+    th.bolts.push({ x: th.x + 34, y: th.y - 30, vx: 660, dmg: 16 });
+    spawnParticles(th.x + 30, th.y - 30, '#fef08a', 10, 170, 3); sfx(780, 0.14, 'sawtooth', 0.09, 420);
+  }
+  function updateThor(dt) {
+    if (th.phase === 'fight') {
+      th.timeLeft -= dt;
+      if (keys.left) th.x = Math.max(46, th.x - 265 * dt);
+      if (keys.right) th.x = Math.min(340, th.x + 265 * dt);
+      if (keys.jump && th.onGround) { th.vy = -395; th.onGround = false; sfx(320, 0.12, 'triangle', 0.07, 520); }
+      th.vy += 900 * dt; th.y += th.vy * dt;
+      if (th.y >= 270) { th.y = 270; th.vy = 0; th.onGround = true; }
+      th.doomY += th.doomDir * 115 * dt;
+      if (th.doomY < 100 || th.doomY > 260) th.doomDir *= -1;
+      th.attackTimer -= dt;
+      if (th.attackTimer <= 0) {
+        th.attackTimer = 0.72 + Math.random() * 0.32;
+        const sx = th.doomX - 24, sy = th.doomY - 12, tx = th.x, ty = th.y - 20, dist = Math.max(1, Math.hypot(tx - sx, ty - sy));
+        th.blasts.push({ x: sx, y: sy, vx: ((tx - sx) / dist) * 395, vy: ((ty - sy) / dist) * 395, size: 12 });
+      }
+      for (let i = th.bolts.length - 1; i >= 0; i--) {
+        const b = th.bolts[i]; b.x += b.vx * dt;
+        let hitBlast = false;
+        for (let j = th.blasts.length - 1; j >= 0; j--) {
+          if (Math.hypot(b.x - th.blasts[j].x, b.y - th.blasts[j].y) < 26) { spawnParticles(th.blasts[j].x, th.blasts[j].y, '#fde047', 10, 160, 3); th.blasts.splice(j, 1); th.bolts.splice(i, 1); hitBlast = true; break; }
+        }
+        if (hitBlast) continue;
+        if (Math.hypot(b.x - th.doomX, b.y - (th.doomY - 16)) < 38) { th.doomHp = Math.max(0, th.doomHp - b.dmg); spawnParticles(b.x, b.y, '#fde047', 12, 180, 3); th.bolts.splice(i, 1); addShake(4); }
+        else if (b.x > W + 30) th.bolts.splice(i, 1);
+      }
+      for (let i = th.blasts.length - 1; i >= 0; i--) {
+        const bl = th.blasts[i]; bl.x += bl.vx * dt; bl.y += bl.vy * dt;
+        if (Math.hypot(bl.x - th.x, bl.y - (th.y - 20)) < 28) { th.hp = Math.max(0, th.hp - 15); spawnParticles(bl.x, bl.y, '#22c55e', 12, 160, 3); th.blasts.splice(i, 1); addShake(8); }
+        else if (bl.x < -30 || bl.y < -30 || bl.y > H + 30) th.blasts.splice(i, 1);
+      }
+      if (th.timeLeft <= 0 || th.hp <= 0 || th.doomHp <= 0) { th.phase = 'clash'; th.clashTime = 0; th.x = 140; th.y = 266; th.doomX = 610; th.doomY = 260; playMusic('thunder.mp3', true); addShake(12); }
+      hudStatus.textContent = `Thor vs Doom · ${Math.max(0, th.timeLeft).toFixed(1)}s`;
+      hudExtra.style.display = 'inline-block'; hudExtra.textContent = `Thor HP: ${th.hp} · Doom HP: ${th.doomHp}`;
+    } else if (th.phase === 'clash') {
+      th.clashTime += dt; addShake(6 + Math.sin(tGlobal * 25) * 3);
+      hudStatus.textContent = `CHOQUE DE PODERES · ${(15 - th.clashTime).toFixed(1)}s`;
+      if (th.clashTime >= 15) {
+        th.outcomeTime = 0;
+        if (th.hp >= th.doomHp) { th.phase = 'victory'; sfx(520, 1.2, 'sawtooth', 0.12, 920); }
+        else { th.phase = 'defeat'; sfx(140, 1.4, 'sawtooth', 0.14, 40); for (let i = 0; i < 48; i++) th.ashes.push({ x: th.x + (Math.random() * 44 - 22), y: th.y + (Math.random() * 20 - 10), vy: -(25 + Math.random() * 55), vx: (Math.random() * 26 - 13), alpha: 1 }); }
+      }
+    } else if (th.phase === 'victory') {
+      th.outcomeTime += dt; addShake(8);
+      if (Math.random() < 0.6) spawnParticles(th.doomX, th.doomY - 20, '#fde047', 4, 240, 4);
+      if (th.outcomeTime > 3.2) finishScreen('¡Thor gana!', `Tu vida (${th.hp}) superó a la de Doom (${th.doomHp}).`);
+    } else if (th.phase === 'defeat') {
+      th.outcomeTime += dt;
+      for (const a of th.ashes) { a.x += a.vx * dt; a.y += a.vy * dt; a.alpha = Math.max(0, 1 - th.outcomeTime / 4.2); }
+      if (th.outcomeTime > 4.2) finishScreen('Doom gana', `Tu vida (${th.hp}) fue menor que la de Doom (${th.doomHp}).`);
+    }
+  }
+  function drawThorSprite(x, y, kneeling, alpha) {
+    ctx.save(); ctx.translate(x, y + (kneeling ? 18 : 0)); ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.moveTo(-12, -32); ctx.lineTo(-34 - Math.sin(tGlobal * 8) * 6, 16); ctx.lineTo(-4, 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.roundRect(-14, -34, 28, 36, 6); ctx.fill();
+    ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(-6, -22, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(6, -22, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(0, -45, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f3c69f'; ctx.beginPath(); ctx.arc(2, -45, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b45309'; ctx.fillRect(-5, -40, 14, 7);
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(10, -14); ctx.lineTo(30, -34); ctx.stroke();
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.moveTo(26, -38); ctx.lineTo(38, -32); ctx.lineTo(28, -22); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+  function drawDoomSprite(x, y) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.moveTo(-20, -42); ctx.lineTo(22, -42); ctx.lineTo(32, 24); ctx.lineTo(-26, 24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.roundRect(-15, -34, 30, 38, 6); ctx.fill();
+    ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.roundRect(-10, -52, 20, 18, 4); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.fillRect(-7, -45, 5, 3); ctx.fillRect(2, -45, 5, 3);
+    ctx.restore();
+  }
+  function drawThorScene() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#09110d'); bg.addColorStop(0.6, '#111827'); bg.addColorStop(1, '#020617');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#1f2937';
+    for (const px of [90, 260, 480, 650]) {
+      ctx.fillRect(px, 0, 32, 300);
+      ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(px + 16, 120, 8 + Math.sin(tGlobal * 12 + px) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1f2937';
+    }
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 294, W, 66);
+    drawThorSprite(th.x, th.y, th.phase === 'defeat', th.phase === 'defeat' ? Math.max(0, 1 - th.outcomeTime / 3.2) : 1);
+    drawDoomSprite(th.doomX, th.doomY);
+    for (const b of th.bolts) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - 16, b.y); ctx.lineTo(b.x + 12, b.y); ctx.stroke(); }
+    for (const bl of th.blasts) { ctx.fillStyle = '#052e16'; ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.size + 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.size - 2, 0, Math.PI * 2); ctx.fill(); }
+    if (th.phase === 'clash' || th.phase === 'victory') {
+      const ratio = (th.hp + 1) / (th.hp + th.doomHp + 2);
+      const midX = th.phase === 'victory' ? th.doomX : (220 + (W - 380) * ratio + Math.sin(tGlobal * 24) * 18);
+      ctx.save(); ctx.shadowColor = '#facc15'; ctx.shadowBlur = 24;
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 22 + Math.sin(tGlobal * 30) * 6;
+      ctx.beginPath(); ctx.moveTo(th.x + 30, th.y - 26); ctx.lineTo(midX, 235); ctx.stroke(); ctx.restore();
+      if (th.phase === 'clash') {
+        ctx.save(); ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 24;
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 14 + Math.sin(tGlobal * 28) * 5;
+        ctx.beginPath(); ctx.moveTo(th.doomX - 18, th.doomY - 22); ctx.lineTo(midX, 235); ctx.stroke(); ctx.restore();
+      }
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(midX, 235, 24 + Math.sin(tGlobal * 40) * 8, 0, Math.PI * 2); ctx.fill();
+    }
+    if (th.phase === 'defeat') {
+      for (const a of th.ashes) { ctx.globalAlpha = a.alpha; ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // =========================================================================
+  // MODO 5: THOR vs. CENTINELAS & MÁQUINA LÁSER (15 KO)
+  // =========================================================================
+  let ts = {};
+  function initThorSent(isInf = false) {
+    let bestK = 0;
+    try { bestK = Number(localStorage.getItem('inc_thorsent_best') || 0); } catch (_) {}
+    ts = {
+      inf: isInf, bestK, diff: 1,
+      x: 130, y: 270, vy: 0, onGround: true, hp: 100, timeLeft: 60, kills: 0, targetKills: 15,
+      sentinels: [], enemyShots: [], spawnTimer: 0.7,
+      axe: { active: false, returning: false, x: 0, y: 0, vx: 0, rot: 0, cd: 0 },
+      machineX: 668, machineY: 224, machineDestroyed: false,
+      phase: 'fight', didWin: false, cinTime: 0, shieldPower: 0, shieldHolding: false, shieldHp: 100, flash: 0, planetChunks: []
+    };
+    spawnThorSentWave(3);
+  }
+  function spawnThorSentWave(count) {
+    for (let i = 0; i < count; i++) {
+      const flying = Math.random() > 0.4;
+      ts.sentinels.push({ x: 620 + Math.random() * 80 + i * 34, y: flying ? (95 + Math.random() * 120) : 230, vx: flying ? -(88 + Math.random() * 44) : -(64 + Math.random() * 34), hp: 2, flying, shootTimer: 0.8 + Math.random() * 1.1, hitFlash: 0 });
+    }
+  }
+  function throwStormbreakerAxe() {
+    if (ts.phase !== 'fight' || ts.axe.active || ts.axe.cd > 0) return;
+    ts.axe.active = true; ts.axe.returning = false; ts.axe.x = ts.x + 28; ts.axe.y = ts.y - 24; ts.axe.vx = 540; ts.axe.rot = 0;
+    addShake(4); sfx(360, 0.24, 'sawtooth', 0.08, 130);
+  }
+  function drawJaggedLightning(x1, y1, x2, y2, color, width, jagged) {
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1, y1);
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      ctx.lineTo(x1 + (x2 - x1) * t + (Math.random() - 0.5) * jagged, y1 + (y2 - y1) * t + (Math.random() - 0.5) * jagged);
+    }
+    ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+  }
+  function drawSpinningAxe(x, y, rot, scale) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale || 1, scale || 1);
+    ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#78350f'; ctx.fillRect(-4, -20, 7, 42);
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.moveTo(2, -18); ctx.lineTo(20, -24); ctx.lineTo(24, -4); ctx.lineTo(2, -6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#94a3b8'; ctx.fillRect(-11, -16, 8, 11);
+    ctx.restore();
+  }
+  function startThorSentIntro(didWin) {
+    ts.didWin = didWin; ts.phase = 'intro_cin'; ts.cinTime = 0; ts.axe.active = false; ts.sentinels = []; ts.enemyShots = [];
+    ts.x = 220; ts.y = 270; ts.vy = 0; ts.shieldPower = 0; ts.shieldHp = 100;
+    leftPad.innerHTML = ''; rightPad.innerHTML = ''; shieldBtnRef = null; addShake(12);
+  }
+  function showShieldButton() {
+    leftPad.innerHTML = ''; rightPad.innerHTML = '';
+    shieldBtnRef = makeBtn('🛡️<span>ESCUDO DE RAYOS</span>', 'tbtn-shield',
+      () => { ts.shieldHolding = true; addShake(6); sfx(300, 0.2, 'sawtooth', 0.08, 560); },
+      () => { ts.shieldHolding = false; }
+    );
+    rightPad.appendChild(shieldBtnRef);
+  }
+  function updateThorSent(dt) {
+    if (ts.phase === 'fight') {
+      ts.timeLeft = Math.max(0, ts.timeLeft - dt);
+      if (keys.left) ts.x = Math.max(46, ts.x - 255 * dt);
+      if (keys.right) ts.x = Math.min(440, ts.x + 255 * dt);
+      if (keys.jump && ts.onGround) { ts.vy = -410; ts.onGround = false; sfx(320, 0.12, 'triangle', 0.07, 520); }
+      ts.vy += 920 * dt; ts.y += ts.vy * dt;
+      if (ts.y >= 270) { ts.y = 270; ts.vy = 0; ts.onGround = true; }
+      if (ts.axe.cd > 0) ts.axe.cd -= dt;
+      if (ts.axe.active) {
+        ts.axe.rot += 24 * dt;
+        if (!ts.axe.returning) { ts.axe.x += ts.axe.vx * dt; if (ts.axe.x >= W - 70) ts.axe.returning = true; }
+        else {
+          const dx = ts.x + 18 - ts.axe.x, dy = (ts.y - 24) - ts.axe.y, dist = Math.max(1, Math.hypot(dx, dy));
+          ts.axe.x += (dx / dist) * 620 * dt; ts.axe.y += (dy / dist) * 620 * dt;
+          if (dist < 28) { ts.axe.active = false; ts.axe.cd = 0.08; }
+        }
+        for (let i = ts.sentinels.length - 1; i >= 0; i--) {
+          const s = ts.sentinels[i];
+          if (Math.hypot(ts.axe.x - s.x, ts.axe.y - (s.y - 10)) < 42) {
+            s.hp -= 2; s.hitFlash = 0.16;
+            spawnParticles(s.x, s.y - 10, '#38bdf8', 22, 260, 4); spawnParticles(s.x, s.y - 10, '#e0f2fe', 14, 210, 3);
+            addShake(7); if (s.hp <= 0) { ts.kills++; ts.sentinels.splice(i, 1); }
+          }
+        }
+      }
+      ts.spawnTimer -= dt;
+      if (ts.spawnTimer <= 0 && ts.sentinels.length < 7) { ts.spawnTimer = 1.05; spawnThorSentWave(2); }
+      for (let i = ts.sentinels.length - 1; i >= 0; i--) {
+        const s = ts.sentinels[i]; s.x += s.vx * dt; if (s.hitFlash > 0) s.hitFlash -= dt; s.shootTimer -= dt;
+        if (s.shootTimer <= 0 && s.x < W - 20 && s.x > 80) {
+          s.shootTimer = 1.0 + Math.random() * 0.8;
+          const dx = ts.x - s.x, dy = (ts.y - 20) - s.y, dist = Math.max(1, Math.hypot(dx, dy));
+          ts.enemyShots.push({ x: s.x - 16, y: s.y - 10, vx: (dx / dist) * 330, vy: (dy / dist) * 330 });
+        }
+        if (s.x < -30) { ts.hp = Math.max(0, ts.hp - 10); ts.sentinels.splice(i, 1); }
+        else if (Math.hypot(s.x - ts.x, s.y - ts.y) < 38) { ts.hp = Math.max(0, ts.hp - 16); spawnParticles(s.x, s.y - 10, '#38bdf8', 14, 200, 3.5); addShake(8); ts.sentinels.splice(i, 1); }
+      }
+      for (let i = ts.enemyShots.length - 1; i >= 0; i--) {
+        const e = ts.enemyShots[i]; e.x += e.vx * dt; e.y += e.vy * dt;
+        if (Math.hypot(e.x - ts.x, e.y - (ts.y - 22)) < 24) { ts.hp = Math.max(0, ts.hp - 12); spawnParticles(e.x, e.y, '#ff2a5f', 10, 140, 3); addShake(6); ts.enemyShots.splice(i, 1); }
+        else if (e.x < -20 || e.y < -20 || e.y > H + 20) ts.enemyShots.splice(i, 1);
+      }
+      if (ts.inf) {
+        if (ts.kills > ts.bestK) {
+          ts.bestK = ts.kills;
+          try { localStorage.setItem('inc_thorsent_best', String(ts.bestK)); } catch (_) {}
+        }
+        ts.diff = 1 + Math.floor(ts.kills / 10) * 0.25;
+        if (ts.hp <= 0) {
+          finishScreen('Thor cayó', `Centinelas destruidos: ${ts.kills} · Récord: ${ts.bestK}. ¡El sonido de Thunder te acompañó hasta el final!`);
+          return;
+        }
+        hudStatus.textContent = `Thor vs Centinelas ∞ · KO: ${ts.kills} · Récord: ${ts.bestK}`;
+        hudExtra.style.display = 'inline-block'; hudExtra.textContent = `HP: ${ts.hp}`;
+      } else {
+        if (ts.kills >= ts.targetKills) { startThorSentIntro(true); return; }
+        if (ts.timeLeft <= 0 || ts.hp <= 0) { startThorSentIntro(false); return; }
+        hudStatus.textContent = `Thor vs Centinelas · ${Math.ceil(ts.timeLeft)}s · KO: ${ts.kills}/${ts.targetKills}`;
+        hudExtra.style.display = 'inline-block'; hudExtra.textContent = `HP: ${ts.hp}`;
+      }
+    } else if (ts.phase === 'intro_cin') {
+      ts.cinTime += dt;
+      if (ts.cinTime >= 4.5) {
+        ts.cinTime = 0;
+        if (ts.didWin) { ts.phase = 'win_shield'; showShieldButton(); }
+        else {
+          ts.phase = 'lose_boom'; ts.planetChunks = [];
+          for (let i = 0; i < 32; i++) {
+            const a = Math.random() * Math.PI * 2, spd = 40 + Math.random() * 190;
+            ts.planetChunks.push({ x: 0, y: 0, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 5 + Math.random() * 16, color: i % 3 === 0 ? '#f43f5e' : (i % 3 === 1 ? '#fde047' : '#7f1d1d') });
+          }
+        }
+      }
+    } else if (ts.phase === 'win_shield') {
+      if (ts.shieldHolding) { ts.shieldPower = Math.min(100, ts.shieldPower + 38 * dt); spawnParticles(ts.x + 30, ts.y - 26, '#38bdf8', 3, 220, 3); }
+      else ts.shieldPower = Math.max(0, ts.shieldPower - 5 * dt);
+      if (shieldBtnRef) shieldBtnRef.innerHTML = `🛡️<span>ESCUDO ${Math.floor(ts.shieldPower)}%</span>`;
+      hudStatus.textContent = `¡ESCUDO DE RAYOS! ${Math.floor(ts.shieldPower)}%`;
+      if (ts.shieldPower >= 100) { ts.phase = 'win_boom'; ts.cinTime = 0; ts.machineDestroyed = true; leftPad.innerHTML = ''; rightPad.innerHTML = ''; addShake(20); }
+    } else if (ts.phase === 'win_boom') {
+      ts.cinTime += dt; ts.flash = Math.min(1, ts.cinTime / 1.3);
+      if (ts.cinTime >= 1.6) finishScreen('¡Victoria!', 'Thor cargó el escudo de rayos al 100%, destruyó la máquina láser y salvó el planeta.');
+    } else if (ts.phase === 'lose_boom') {
+      ts.cinTime += dt;
+      if (ts.cinTime < 2.2) ts.shieldHp = Math.max(0, ts.shieldHp - 50 * dt);
+      else { for (const c of ts.planetChunks) { c.x += c.vx * dt; c.y += c.vy * dt; } ts.flash = Math.min(1, Math.max(0, (ts.cinTime - 3.6) / 1.2)); }
+      if (ts.cinTime >= 5.0) finishScreen('Derrota', 'El láser de la máquina destruyó el escudo de Thor y el planeta no sobrevivió.');
+    }
+  }
+  function drawThorSentScene() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#040a18'); sky.addColorStop(0.55, '#0f2547'); sky.addColorStop(1, '#091224');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 294, W, 66);
+    if (!ts.machineDestroyed) {
+      ctx.save(); ctx.translate(ts.machineX, ts.machineY);
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(-44, -64, 88, 148, 12); ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = ts.timeLeft < 20 ? '#f43f5e' : '#38bdf8'; ctx.beginPath(); ctx.arc(-34, -12, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if (ts.phase === 'fight') {
+      for (const s of ts.sentinels) drawSentinelSprite(s);
+      for (const e of ts.enemyShots) { ctx.fillStyle = '#ff2a5f'; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI * 2); ctx.fill(); }
+      drawThorSprite(ts.x, ts.y, false, 1);
+      if (ts.axe.active) drawSpinningAxe(ts.axe.x, ts.axe.y, ts.axe.rot, 1.15);
+    } else {
+      drawThorSprite(ts.x, ts.y, false, 1);
+      drawSpinningAxe(ts.x + 28, ts.y - 26, -0.4, 1.0);
+    }
+    if (ts.flash > 0) { ctx.fillStyle = `rgba(224, 242, 254, ${ts.flash})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  // =========================================================================
+  // MODO 6: INCURSIÓN FINAL (v3.9) — Sprites Detallados + Botón Anillos Fix
+  // =========================================================================
+  let fin = {};
+  let finalRingsBtn = null;
+  let finalSentryBtn = null;
+
+  function initIncursionFinal() {
+    fin = {
+      phase: 'intro_cin', // 'intro_cin' | 'shang_play' | 'shang_lose_cin' | 'mid_cin' | 'sentry_play' | 'sentry_win_cin' | 'sentry_lose_cin'
+      t: 0,
+      ringsPower: 0,
+      ringsTimeLeft: 10,
+      sentryPower: 0,
+      sentryTimeLeft: 10,
+      musicSwitched: false,
+      flash: 0,
+      ringsShown: false,
+      sentryShown: false,
+      planetChunks: []
+    };
+    finalRingsBtn = null;
+    finalSentryBtn = null;
+    leftPad.innerHTML = '';
+    rightPad.innerHTML = '';
+    // Música dedicada para la cinemática inicial (respaldo a power.mp3 si falta)
+    playMusic('incursion_cinematic.mp3', true, 'power.mp3');
+  }
+
+  function showShangRingsButton() {
+    if (fin.ringsShown) return;
+    fin.ringsShown = true;
+    leftPad.innerHTML = '';
+    rightPad.innerHTML = '';
+    finalRingsBtn = makeBtn(
+      '🟡<span>10 ANILLOS (0%)</span>',
+      'tbtn-rings',
+      () => {
+        if (fin.phase === 'shang_play') {
+          fin.ringsPower = Math.min(200, fin.ringsPower + 5.5);
+          spawnParticles(380, 145, '#facc15', 6, 170, 3);
+          addShake(3.5);
+          sfx(420 + fin.ringsPower * 4, 0.08, 'triangle', 0.09, 680);
+          if (finalRingsBtn) {
+            finalRingsBtn.innerHTML = `🟡<span>10 ANILLOS (${Math.round(fin.ringsPower)}%)</span>`;
+          }
+          if (fin.ringsPower >= 199.5) {
+            fin.ringsPower = 200;
+            fin.phase = 'mid_cin';
+            fin.t = 0;
+            leftPad.innerHTML = '';
+            rightPad.innerHTML = '';
+            finalRingsBtn = null;
+            sfx(560, 0.4, 'triangle', 0.12, 920);
+            addShake(10);
+          }
+        }
+      },
+      null
+    );
+    rightPad.appendChild(finalRingsBtn);
+  }
+
+  function showSentryLiftButton() {
+    if (fin.sentryShown) return;
+    fin.sentryShown = true;
+    leftPad.innerHTML = '';
+    rightPad.innerHTML = '';
+    finalSentryBtn = makeBtn(
+      '☀️<span>LEVANTAR (0%)</span>',
+      'tbtn-sentry',
+      () => {
+        if (fin.phase === 'sentry_play') {
+          fin.sentryPower = Math.min(200, fin.sentryPower + 4.8);
+          spawnParticles(380, 160, '#fde047', 8, 190, 3.5);
+          addShake(4);
+          sfx(300 + fin.sentryPower * 5, 0.09, 'sawtooth', 0.09, 620);
+          if (finalSentryBtn) {
+            finalSentryBtn.innerHTML = `☀️<span>LEVANTAR (${Math.round(fin.sentryPower)}%)</span>`;
+          }
+          if (fin.sentryPower >= 199.5) {
+            fin.sentryPower = 200;
+            fin.phase = 'sentry_win_cin';
+            fin.t = 0;
+            leftPad.innerHTML = '';
+            rightPad.innerHTML = '';
+            finalSentryBtn = null;
+            addShake(14);
+          }
+        }
+      },
+      null
+    );
+    rightPad.appendChild(finalSentryBtn);
+  }
+
+  function drawShangChiDetailed(x, y, scale = 1, armsUp = false, ringsOn = true) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    // Sombra en el suelo
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 34, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // Piernas / pantalón oscuro
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, 8, 8, 22); ctx.fillRect(2, 8, 8, 22);
+    // Botas rojas/negras
+    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-11, 26, 9, 6); ctx.fillRect(2, 26, 9, 6);
+    // Túnica roja con armadura de escamas de dragón y detalles negros
+    const tunicGrad = ctx.createLinearGradient(-14, -22, 14, 14);
+    tunicGrad.addColorStop(0, '#ef4444'); tunicGrad.addColorStop(0.6, '#b91c1c'); tunicGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = tunicGrad; ctx.beginPath(); ctx.roundRect(-14, -20, 28, 30, 5); ctx.fill();
+    // Cruz negra / escamas del pecho
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-12, -18); ctx.lineTo(12, 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -18); ctx.lineTo(-12, 8); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-14, 5, 28, 3);
+    // Brazos
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 6;
+    if (armsUp) {
+      ctx.beginPath(); ctx.moveTo(-12, -14); ctx.lineTo(-26, -34); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(12, -14); ctx.lineTo(26, -34); ctx.stroke();
+      if (ringsOn) {
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+        ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 12;
+        for (let r = 0; r < 5; r++) {
+          ctx.beginPath(); ctx.arc(-20 - r * 1.5, -26 - r * 3, 5, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(20 + r * 1.5, -26 - r * 3, 5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+    } else {
+      ctx.beginPath(); ctx.moveTo(-12, -14); ctx.lineTo(-20, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(12, -14); ctx.lineTo(20, 4); ctx.stroke();
+    }
+    // Cabeza con cabello oscuro peinado hacia atrás
+    ctx.fillStyle = '#f3c69f'; ctx.beginPath(); ctx.arc(0, -31, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath(); ctx.arc(0, -34, 10, Math.PI, Math.PI * 2); ctx.lineTo(10, -28); ctx.lineTo(7, -33); ctx.lineTo(-7, -33); ctx.lineTo(-10, -28); ctx.closePath(); ctx.fill();
+    // Ojos y cejas firmes
+    ctx.fillStyle = '#090d16'; ctx.fillRect(-4, -32, 3, 2); ctx.fillRect(2, -32, 3, 2);
+    ctx.restore();
+  }
+
+  function drawNamorDetailed(x, y, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    // Torso atlante con detalles verdes y dorados
+    ctx.fillStyle = '#d4a373'; ctx.beginPath(); ctx.roundRect(-13, -18, 26, 26, 5); ctx.fill();
+    // Collar y pechera dorada mesoamericana
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(-13, -18); ctx.lineTo(13, -18); ctx.lineTo(8, -10); ctx.lineTo(-8, -10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(0, -14, 3.5, 0, Math.PI * 2); ctx.fill();
+    // Calzón verde esmeralda con cinturón dorado
+    ctx.fillStyle = '#065f46'; ctx.fillRect(-12, 6, 24, 10);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-12, 5, 24, 3);
+    // Piernas y alitas doradas en los tobillos
+    ctx.fillStyle = '#d4a373'; ctx.fillRect(-10, 16, 7, 16); ctx.fillRect(3, 16, 7, 16);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.moveTo(-10, 28); ctx.lineTo(-18, 22); ctx.lineTo(-10, 32); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(10, 28); ctx.lineTo(18, 22); ctx.lineTo(10, 32); ctx.fill();
+    // Lanza de vibranium en la mano derecha
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(18, 26); ctx.lineTo(26, -34); ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.moveTo(26, -42); ctx.lineTo(21, -30); ctx.lineTo(31, -30); ctx.closePath(); ctx.fill();
+    // Cabeza con orejas puntiagudas
+    ctx.fillStyle = '#d4a373'; ctx.beginPath(); ctx.arc(0, -28, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-8, -28); ctx.lineTo(-14, -34); ctx.lineTo(-8, -24); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, -28); ctx.lineTo(14, -34); ctx.lineTo(8, -24); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -31, 9.5, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSentryDetailed(x, y, scale = 1, corrupted = false, aura = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    // Aura dorada radiante o vacío oscuro
+    ctx.save();
+    ctx.shadowColor = corrupted ? '#020617' : '#facc15';
+    ctx.shadowBlur = 24 + aura * 20;
+    ctx.fillStyle = corrupted ? 'rgba(15, 23, 42, 0.55)' : `rgba(250, 204, 21, ${0.22 + aura * 0.16})`;
+    ctx.beginPath(); ctx.arc(0, -8, 42 + Math.sin(tGlobal * 8) * 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // Capa azul oscuro o negra con movimiento
+    ctx.fillStyle = corrupted ? '#020617' : '#1e3a8a';
+    ctx.beginPath(); ctx.moveTo(-18, -24); ctx.lineTo(18, -24); ctx.lineTo(34 + Math.sin(tGlobal * 6) * 8, 36); ctx.lineTo(-32 + Math.cos(tGlobal * 5) * 6, 36); ctx.closePath(); ctx.fill();
+    // Traje dorado anatómico
+    const suitGrad = ctx.createLinearGradient(-15, -24, 15, 24);
+    suitGrad.addColorStop(0, corrupted ? '#334155' : '#fef08a');
+    suitGrad.addColorStop(0.5, corrupted ? '#0f172a' : '#facc15');
+    suitGrad.addColorStop(1, corrupted ? '#020617' : '#ca8a04');
+    ctx.fillStyle = suitGrad; ctx.beginPath(); ctx.roundRect(-15, -22, 30, 38, 7); ctx.fill();
+    // Emblema "S" dorado/azul en cinturón
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-15, 6, 30, 6);
+    ctx.fillStyle = corrupted ? '#ef4444' : '#fef08a'; ctx.beginPath(); ctx.arc(0, 9, 5, 0, Math.PI * 2); ctx.fill();
+    // Botas
+    ctx.fillStyle = corrupted ? '#020617' : '#1e3a8a'; ctx.fillRect(-12, 16, 9, 20); ctx.fillRect(3, 16, 9, 20);
+    // Brazos musculosos empujando hacia arriba
+    ctx.strokeStyle = corrupted ? '#0f172a' : '#facc15'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-14, -14); ctx.lineTo(-28, -36); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(28, -36); ctx.stroke();
+    // Cabeza con melena dorada / venas negras si pierde
+    ctx.fillStyle = corrupted ? '#64748b' : '#f3c69f'; ctx.beginPath(); ctx.arc(0, -34, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = corrupted ? '#090d16' : '#facc15';
+    ctx.beginPath(); ctx.arc(0, -38, 12, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.lineTo(14, -26); ctx.lineTo(10, -28); ctx.lineTo(-10, -28); ctx.lineTo(-14, -26); ctx.closePath(); ctx.fill();
+    // Ojos brillantes dorados (o vacío total)
+    ctx.fillStyle = corrupted ? '#ef4444' : '#ffffff';
+    ctx.beginPath(); ctx.arc(-4, -34, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(4, -34, 2.5, 0, Math.PI * 2); ctx.fill();
+    if (corrupted) {
+      ctx.strokeStyle = '#000000'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-8, -38); ctx.lineTo(-2, -26); ctx.lineTo(6, -34); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(4, 2); ctx.lineTo(12, -14); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawProfessorXDetailed(x, y) {
+    ctx.save(); ctx.translate(x, y);
+    // Silla de ruedas futurista amarilla/metálica
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(-22, -6, 44, 24, 6); ctx.fill();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(-16, 18, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(16, 18, 14, 0, Math.PI * 2); ctx.stroke();
+    // Traje gris elegante
+    ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.roundRect(-12, -24, 24, 26, 4); ctx.fill();
+    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(-2, -24); ctx.lineTo(2, -24); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill();
+    // Cabeza calva + dedos en la sien por telepatía
+    ctx.fillStyle = '#f3c69f'; ctx.beginPath(); ctx.arc(0, -34, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -34, 18 + Math.sin(tGlobal * 12) * 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTenRingsCosmic(cx, cy, radius, power, broken) {
+    ctx.save();
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + tGlobal * (broken ? 1.5 : 3.2);
+      const rx = cx + Math.cos(ang) * radius;
+      const ry = cy + Math.sin(ang) * (radius * 0.42);
+      ctx.strokeStyle = broken ? '#f87171' : '#facc15';
+      ctx.shadowColor = broken ? '#ef4444' : '#f59e0b';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4 + power * 2;
+      ctx.beginPath();
+      if (broken && i % 2 === 0) ctx.arc(rx, ry, 10 + power * 4, 0, Math.PI * 1.4);
+      else ctx.arc(rx, ry, 10 + power * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateIncursionFinal(dt) {
+    fin.t += dt;
+
+    if (fin.phase === 'intro_cin') {
+      hudStatus.textContent = 'INCURSIÓN FINAL · Cinemática';
+      hudExtra.style.display = 'inline-block'; hudExtra.textContent = 'Ionósfera';
+      if (fin.t >= 15.0) {
+        fin.phase = 'shang_play';
+        fin.t = 0;
+        fin.ringsPower = 0;
+        fin.ringsTimeLeft = 10;
+        showShangRingsButton();
+      }
+    } else if (fin.phase === 'shang_play') {
+      // Asegura que el botón siempre esté visible durante la fase de Shang-Chi
+      if (!fin.ringsShown) showShangRingsButton();
+      fin.ringsTimeLeft = Math.max(0, fin.ringsTimeLeft - dt);
+      // Resistencia progresiva: entre más alto, más fuerza hace el planeta
+      const ringsDecay = 6.0 + (fin.ringsPower / 200) * 8.0;
+      fin.ringsPower = Math.max(0, fin.ringsPower - ringsDecay * dt);
+      if (finalRingsBtn) {
+        finalRingsBtn.innerHTML = `🟡<span>10 ANILLOS (${Math.round(fin.ringsPower)}%)</span>`;
+      }
+      hudStatus.textContent = `¡POTENCIA LOS 10 ANILLOS! ${Math.ceil(fin.ringsTimeLeft)}s`;
+      hudExtra.style.display = 'inline-block';
+      hudExtra.textContent = `${Math.round(fin.ringsPower)}%`;
+
+      if (fin.ringsPower >= 199.5) {
+        fin.ringsPower = 200;
+        // AVANCE GARANTIZADO a la cinemática de Namor -> Sentry
+        fin.phase = 'mid_cin';
+        fin.t = 0;
+        leftPad.innerHTML = '';
+        rightPad.innerHTML = '';
+        finalRingsBtn = null;
+        sfx(560, 0.4, 'triangle', 0.12, 920);
+        addShake(10);
+      } else if (fin.ringsTimeLeft <= 0) {
+        fin.phase = 'shang_lose_cin';
+        fin.t = 0;
+        leftPad.innerHTML = '';
+        rightPad.innerHTML = '';
+        finalRingsBtn = null;
+        addShake(14);
+      }
+    } else if (fin.phase === 'shang_lose_cin') {
+      hudStatus.textContent = '¡No es suficiente!';
+      if (fin.t >= 6.0) {
+        finishScreen('Incursión Inevitable', 'Shang-Chi gritó "¡No es suficiente!" antes de que los planetas colisionaran y el universo colapsara.');
+      }
+    } else if (fin.phase === 'mid_cin') {
+      hudStatus.textContent = '¡Namor y los 3 resisten!';
+      // Al llegar a t=7.0 entra Sentry con Do I Wanna Know?
+      if (fin.t >= 10.5 && !fin.musicSwitched) {
+        fin.musicSwitched = true;
+        playMusic('doiwannaknow.mp3', true, 'thunder.mp3');
+        addShake(12);
+      }
+      if (fin.t >= 16.5) {
+        fin.phase = 'sentry_play';
+        fin.t = 0;
+        fin.sentryPower = 0;
+        fin.sentryTimeLeft = 10;
+        showSentryLiftButton();
+      }
+    } else if (fin.phase === 'sentry_play') {
+      if (!fin.sentryShown) showSentryLiftButton();
+      fin.sentryTimeLeft = Math.max(0, fin.sentryTimeLeft - dt);
+      // Gravedad del planeta más fuerte en la fase final de Sentry
+      const sentryDecay = 7.5 + (fin.sentryPower / 200) * 10.5;
+      fin.sentryPower = Math.max(0, fin.sentryPower - sentryDecay * dt);
+      if (finalSentryBtn) {
+        finalSentryBtn.innerHTML = `☀️<span>LEVANTAR (${Math.round(fin.sentryPower)}%)</span>`;
+      }
+      hudStatus.textContent = `¡SENTRY LEVANTA EL PLANETA! ${Math.ceil(fin.sentryTimeLeft)}s`;
+      hudExtra.style.display = 'inline-block';
+      hudExtra.textContent = `${Math.round(fin.sentryPower)}%`;
+
+      if (fin.sentryPower >= 199.5) {
+        fin.sentryPower = 200;
+        fin.phase = 'sentry_win_cin';
+        fin.t = 0;
+        leftPad.innerHTML = '';
+        rightPad.innerHTML = '';
+        finalSentryBtn = null;
+        addShake(14);
+      } else if (fin.sentryTimeLeft <= 0) {
+        fin.phase = 'sentry_lose_cin';
+        fin.t = 0;
+        leftPad.innerHTML = '';
+        rightPad.innerHTML = '';
+        finalSentryBtn = null;
+        // Cambia a End of the World cuando pierdes con Sentry
+        playMusic('endoftheworld.mp3', true, 'thunder.mp3');
+        addShake(16);
+      }
+    } else if (fin.phase === 'sentry_win_cin') {
+      hudStatus.textContent = '¡Sentry detuvo la Incursión Final!';
+      fin.flash = Math.min(1, Math.max(0, (fin.t - 4.8) / 1.8));
+      if (fin.t >= 9.6) {
+        finishScreen('¡INCURSIÓN EVITADA!', 'Sentry levantó el planeta al 200% con el poder de mil soles. El Profesor X se salvó y ambos mundos sobrevivieron.');
+      }
+    } else if (fin.phase === 'sentry_lose_cin') {
+      hudStatus.textContent = '¡PROFESOR!';
+      if (fin.t >= 9.6) {
+        finishScreen('El Vacío Desató la Incursión', 'Al perder el control mental, las venas negras consumieron a Robert y los planetas colisionaron bajo End of the World.');
+      }
+    }
+  }
+
+  function drawIncursionFinalScene() {
+    // Fondo espacial con auroras verdes (ionósfera)
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    if (fin.phase === 'sentry_lose_cin') {
+      sky.addColorStop(0, '#02040a'); sky.addColorStop(0.5, '#1e1b4b'); sky.addColorStop(1, '#450a0a');
+    } else {
+      sky.addColorStop(0, '#030712'); sky.addColorStop(0.5, '#064e3b'); sky.addColorStop(1, '#0f172a');
+    }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    // Auroras boreales verdes
+    ctx.save();
+    ctx.fillStyle = fin.phase === 'sentry_lose_cin' ? 'rgba(239,68,68,0.16)' : 'rgba(16,185,129,0.22)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.ellipse(160 + i * 160, 75 + Math.sin(tGlobal * 1.6 + i) * 16, 130, 32, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Segundo planeta descendiendo desde el cielo
+    let planetY = -12;
+    if (fin.phase === 'shang_play') planetY = -20 + (1 - fin.ringsPower / 200) * 58;
+    else if (fin.phase === 'shang_lose_cin') planetY = 12 + fin.t * 32;
+    else if (fin.phase === 'sentry_play') planetY = -14 + (1 - fin.sentryPower / 200) * 60;
+    else if (fin.phase === 'sentry_win_cin') planetY = -25 - fin.t * 28;
+    else if (fin.phase === 'sentry_lose_cin') planetY = 15 + fin.t * 24;
+
+    ctx.save();
+    const pg = ctx.createRadialGradient(W / 2, planetY, 20, W / 2, planetY, 175);
+    pg.addColorStop(0, '#fef08a'); pg.addColorStop(0.55, '#ea580c'); pg.addColorStop(1, '#450a0a');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(W / 2, planetY, 165, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.restore();
+
+    // Mar al fondo
+    const sea = ctx.createLinearGradient(0, 260, 0, H);
+    sea.addColorStop(0, '#0c4a6e'); sea.addColorStop(1, '#020617');
+    ctx.fillStyle = sea; ctx.fillRect(0, 268, W, 92);
+
+    // Cámara dinámica que enfoca y hace zoom a quien habla en cada cinemática
+    let camX = W / 2, camY = H / 2, camZoom = 1.0;
+    let subSpeaker = '', subText = '', subColor = '#facc15';
+
+    if (fin.phase === 'intro_cin') {
+      if (fin.t < 3.2) {
+        camX = 380 + Math.sin(fin.t * 0.8) * 18; camY = 185; camZoom = 1.0 + (fin.t / 3.2) * 0.08;
+        subSpeaker = 'Magneto · Shang-Chi · Namor'; subText = 'Salen de la nave mientras el otro planeta se acerca...'; subColor = '#34d399';
+      } else if (fin.t < 6.0) {
+        camX = 380; camY = 212; camZoom = 1.55;
+        subSpeaker = 'Shang-Chi'; subText = '¿Qué haces?'; subColor = '#facc15';
+      } else if (fin.t < 9.5) {
+        camX = 180; camY = 205; camZoom = 1.58;
+        subSpeaker = 'Magneto'; subText = 'Estoy redirigiendo la ionosfera para potenciar tus anillos.'; subColor = '#c084fc';
+      } else if (fin.t < 12.2) {
+        camX = 380; camY = 212; camZoom = 1.62;
+        subSpeaker = 'Shang-Chi'; subText = '¿Y cuándo quieres que haga eso?'; subColor = '#facc15';
+      } else {
+        camX = 180; camY = 205; camZoom = 1.72;
+        subSpeaker = 'Magneto'; subText = '¡Arroja tu joyería al aire, AHORA!'; subColor = '#ef4444';
+      }
+    } else if (fin.phase === 'shang_lose_cin') {
+      camX = 380; camY = 205; camZoom = 1.35 + Math.min(0.4, fin.t * 0.06);
+      subSpeaker = 'Shang-Chi'; subText = '¡No es suficiente!'; subColor = '#ef4444';
+    } else if (fin.phase === 'mid_cin') {
+      if (fin.t < 4.5) {
+        camX = 520; camY = 200; camZoom = 1.38;
+        subSpeaker = 'Shang-Chi'; subText = '¡Está funcionando! Namor ayuda con el torbellino.'; subColor = '#38bdf8';
+      } else if (fin.t < 7.8) {
+        camX = 380; camY = 185; camZoom = 1.32;
+        subSpeaker = 'Shang-Chi'; subText = '¡No, no, no! ¡Los anillos se rompen!'; subColor = '#f87171';
+      } else if (fin.t < 10.5) {
+        camX = 170; camY = 206; camZoom = 1.58;
+        subSpeaker = 'Magneto'; subText = '¡Mantengan sus posiciones!'; subColor = '#c084fc';
+      } else {
+        camX = 380; camY = 152; camZoom = 1.48;
+        subSpeaker = 'Shang-Chi'; subText = '¡Es Bob!'; subColor = '#fde047';
+      }
+    } else if (fin.phase === 'sentry_win_cin') {
+      camX = 380; camY = 148 - fin.t * 6; camZoom = 1.28 + Math.min(0.32, fin.t * 0.05);
+      subSpeaker = 'Victoria'; subText = '¡Sentry detuvo la Incursión Final y salvó al Profesor X!'; subColor = '#fde047';
+    } else if (fin.phase === 'sentry_lose_cin') {
+      if (fin.t < 3.4) {
+        camX = 180; camY = 212; camZoom = 1.62;
+        subSpeaker = 'Profesor X'; subText = 'Hemos liberado el 100% de tu potencial, ¿cómo te sientes Robert?'; subColor = '#a855f7';
+      } else if (fin.t < 6.4) {
+        camX = 520; camY = 192; camZoom = 1.55;
+        subSpeaker = 'Sentry (Robert)'; subText = 'Siento que puedo hacer más...'; subColor = '#cbd5e1';
+      } else {
+        camX = 520; camY = 186; camZoom = 1.78;
+        subSpeaker = 'Sentry (Robert)'; subText = '¡PROFESOR!'; subColor = '#ef4444';
+      }
+    }
+
+    // Suavizado ligero de cámara (respiración cinematográfica)
+    const camDriftX = Math.sin(tGlobal * 1.4) * (camZoom > 1.1 ? 5 : 0);
+    const camDriftY = Math.cos(tGlobal * 1.1) * (camZoom > 1.1 ? 3 : 0);
+    ctx.save();
+    if (camZoom !== 1.0) {
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(camZoom, camZoom);
+      ctx.translate(-(camX + camDriftX), -(camY + camDriftY));
+    }
+
+    if (fin.phase === 'intro_cin') {
+      drawMagnetoDetailed(180, 240, 1.05, 0.85);
+      drawShangChiDetailed(380, 246, 1.05, fin.t >= 11.5, true);
+      drawNamorDetailed(580, 246 + (fin.t > 3.2 ? Math.min(28, (fin.t - 3.2) * 10) : 0), 1.05);
+    } else if (fin.phase === 'shang_play') {
+      drawMagnetoDetailed(165, 244, 0.95, 0.9);
+      drawShangChiDetailed(380, 246, 1.15, true, true);
+      drawNamorDetailed(595, 246, 0.95);
+      drawTenRingsCosmic(380, 145, 70 + (fin.ringsPower / 2) * 1.1, fin.ringsPower / 200, false);
+    } else if (fin.phase === 'shang_lose_cin') {
+      drawShangChiDetailed(380, 246, 1.1, true, false);
+      drawTenRingsCosmic(380, 150, 95, 0.4, true);
+    } else if (fin.phase === 'mid_cin') {
+      if (fin.t < 4.5) {
+        ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(520, 280); ctx.quadraticCurveTo(470, 200, 420, 120); ctx.stroke();
+        ctx.restore();
+      }
+      drawMagnetoDetailed(170, 242, 0.95, 1.0);
+      drawShangChiDetailed(380, 246, 1.0, true, true);
+      drawNamorDetailed(590, 246, 0.95);
+      drawTenRingsCosmic(380, 145, 140, 1, fin.t >= 4.5 && fin.t < 10.5);
+      if (fin.t >= 10.5) {
+        drawSentryDetailed(380, 142, 1.2, false, 1);
+      }
+    } else if (fin.phase === 'sentry_play') {
+      drawSentryDetailed(380, 175, 1.35, false, fin.sentryPower / 200);
+      drawShangChiDetailed(180, 252, 0.85, true, false);
+      drawMagnetoDetailed(580, 252, 0.85, 0.6);
+    } else if (fin.phase === 'sentry_win_cin') {
+      drawSentryDetailed(380, 150 - fin.t * 14, 1.4, false, 1.2);
+      drawProfessorXDetailed(180, 248);
+    } else if (fin.phase === 'sentry_lose_cin') {
+      drawProfessorXDetailed(180, 248);
+      drawSentryDetailed(520, 195 + fin.t * 10, 1.35, true, 0);
+    }
+    ctx.restore();
+
+    // Subtítulos siempre fijos en pantalla, fuera del zoom de cámara
+    if (subText) drawSubtitleBox(subSpeaker, subText, subColor);
+    else if (fin.phase === 'shang_play') drawSubtitleBox('Misión Fase 1', '¡Toca el botón 10 ANILLOS rápido hasta llegar al 200%!', '#facc15');
+    else if (fin.phase === 'sentry_play') drawSubtitleBox('Misión Fase 2 (Sentry)', '¡Toca LEVANTAR hasta llegar al 200% para salvar el planeta!', '#fde047');
+
+    if (fin.flash > 0) {
+      ctx.fillStyle = `rgba(254, 249, 195, ${fin.flash})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // --- CONTROLES TÁCTILES POR MODO ---
+  function setupControls(m) {
+    leftPad.innerHTML = ''; rightPad.innerHTML = '';
+    controls.style.display = 'flex';
+    projBtnRef = null; strongBtnRef = null; shieldBtnRef = null;
+    finalRingsBtn = null; finalSentryBtn = null;
+
+    if (m === 'cyc_story' || m === 'cyc_inf') {
+      leftPad.appendChild(makeBtn('▲<span>ÁNGULO</span>', '', () => keys.up = true, () => keys.up = false));
+      leftPad.appendChild(makeBtn('▼<span>ÁNGULO</span>', '', () => keys.down = true, () => keys.down = false));
+      if (m === 'cyc_inf') {
+        strongBtnRef = makeBtn('🔥<span>RAYO FUERTE</span>', 'tbtn-strong ready', () => triggerStrongBeam(), null);
+        rightPad.appendChild(strongBtnRef);
+      }
+      projBtnRef = makeBtn('⚡<span>PROYECTARSE</span>', 'tbtn-cyc',
+        () => { if (cyc.story && cyc.readyToSacrifice) fireCyclops(); else cyc.charging = true; },
+        () => { if (cyc.charging) { cyc.charging = false; fireCyclops(); } }
+      );
+      rightPad.appendChild(projBtnRef);
+    } else if (m === 'spidey' || m === 'spidey_inf') {
+      leftPad.appendChild(makeBtn('◀<span>IZQ</span>', '', () => keys.left = true, () => keys.left = false));
+      leftPad.appendChild(makeBtn('▶<span>DER</span>', '', () => keys.right = true, () => keys.right = false));
+      rightPad.appendChild(makeBtn('🕸️<span>TELARAÑA</span>', 'tbtn-web', () => spideyWebDown(), () => { sp.webActive = false; sp.anchor = null; }));
+    } else if (m === 'thor') {
+      leftPad.appendChild(makeBtn('◀<span>IZQ</span>', '', () => keys.left = true, () => keys.left = false));
+      leftPad.appendChild(makeBtn('▶<span>DER</span>', '', () => keys.right = true, () => keys.right = false));
+      rightPad.appendChild(makeBtn('⬆<span>SALTAR</span>', '', () => keys.jump = true, () => keys.jump = false));
+      rightPad.appendChild(makeBtn('🔨<span>ROMPETOR.</span>', 'tbtn-storm', () => thorStormbreaker(), null));
+      rightPad.appendChild(makeBtn('⚡<span>RAYO</span>', 'tbtn-bolt', () => thorGoldenBolt(), null));
+    } else if (m === 'thor_sent' || m === 'thor_sent_inf') {
+      leftPad.appendChild(makeBtn('◀<span>IZQ</span>', '', () => keys.left = true, () => keys.left = false));
+      leftPad.appendChild(makeBtn('▶<span>DER</span>', '', () => keys.right = true, () => keys.right = false));
+      rightPad.appendChild(makeBtn('⬆<span>SALTAR</span>', '', () => keys.jump = true, () => keys.jump = false));
+      rightPad.appendChild(makeBtn('🪓<span>ROMPETORMENTAS</span>', 'tbtn-storm', () => throwStormbreakerAxe(), null));
+    } else if (m === 'incursion_final') {
+      controls.style.display = 'flex';
+    }
+  }
+
+  function startMode(m) {
+    unlockAudio();
+    mode = m; running = true; keys = {}; particles = []; shake = 0;
+    overlay.style.display = 'none';
+    menuCard.classList.remove('hidden');
+    endCard.classList.add('hidden');
+    menuBtn.style.display = 'inline-block';
+    setupControls(m);
+
+    if (m === 'cyc_story') { initCyclops(true); stopAllMusic(); }
+    else if (m === 'cyc_inf') { initCyclops(false); stopAllMusic(); }
+    else if (m === 'spidey') { initSpidey(false); playMusic('spidey.mp3', true); }
+    else if (m === 'spidey_inf') { initSpidey(true); playMusic('spidey_inf.mp3', true, 'spidey.mp3'); }
+    else if (m === 'thor') { initThor(); stopAllMusic(); }
+    else if (m === 'thor_sent') { initThorSent(false); playMusic('thor_sent.mp3', true, 'thunder.mp3'); }
+    else if (m === 'thor_sent_inf') { initThorSent(true); playMusic('thor_sent.mp3', true, 'thunder.mp3'); }
+    else if (m === 'incursion_final') { initIncursionFinal(); }
+  }
+
+  function backToMenu() {
+    running = false; mode = null; playMenuMusic();
+    controls.style.display = 'none';
+    menuBtn.style.display = 'none';
+    hudExtra.style.display = 'none';
+    hudStatus.textContent = 'Listo';
+    endCard.classList.add('hidden');
+    menuCard.classList.remove('hidden');
+    overlay.style.display = 'flex';
+  }
+
+  window.startMode = startMode;
+  window.backToMenu = backToMenu;
+
+  function bindModeButton(id, targetMode) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerup', (e) => { e.preventDefault(); startMode(targetMode); });
+    el.addEventListener('click', (e) => { e.preventDefault(); startMode(targetMode); });
+  }
+  bindModeButton('btnCycStory', 'cyc_story');
+  bindModeButton('btnCycInf', 'cyc_inf');
+  bindModeButton('btnSpidey', 'spidey');
+  bindModeButton('btnThor', 'thor');
+  bindModeButton('btnThorSent', 'thor_sent');
+  bindModeButton('btnFinal', 'incursion_final');
+  bindModeButton('btnSpideyInf', 'spidey_inf');
+  bindModeButton('btnThorSentInf', 'thor_sent_inf');
+
+  menuBtn.addEventListener('click', backToMenu);
+  backMenuBtn.addEventListener('click', backToMenu);
+  retryBtn.addEventListener('click', () => { if (mode) startMode(mode); });
+
+  // --- SPLASH LIGERO + MÚSICA DE INICIO ---
+  const splashScreen = document.getElementById('splashScreen');
+  const splashBar = document.getElementById('splashBar');
+  const splashStatus = document.getElementById('splashStatus');
+  const splashEnterBtn = document.getElementById('splashEnterBtn');
+  let splashClosed = false;
+
+  function playMenuMusic() {
+    playMusic('menu.mp3', true, 'incursion_cinematic.mp3');
+  }
+
+  function closeSplash(withMusic = true) {
+    if (splashClosed) return;
+    splashClosed = true;
+    if (splashScreen) splashScreen.classList.add('hide');
+    if (withMusic && !running) playMenuMusic();
+  }
+
+  if (splashBar && splashStatus) {
+    setTimeout(() => { splashBar.style.width = '45%'; splashStatus.textContent = 'Cargando escenarios...'; }, 120);
+    setTimeout(() => { splashBar.style.width = '82%'; splashStatus.textContent = 'Sincronizando audio...'; }, 420);
+    setTimeout(() => { splashBar.style.width = '100%'; splashStatus.textContent = '¡Listo para jugar!'; }, 780);
+  }
+  if (splashEnterBtn) {
+    splashEnterBtn.addEventListener('click', (e) => { e.preventDefault(); unlockAudio(); closeSplash(true); });
+    splashEnterBtn.addEventListener('pointerup', (e) => { e.preventDefault(); unlockAudio(); closeSplash(true); });
+  }
+  if (splashScreen) {
+    splashScreen.addEventListener('click', (e) => { if (e.target === splashScreen) { unlockAudio(); closeSplash(true); } });
+  }
+
+  function loop(tsFrame) {
+    const dt = Math.min(0.05, (tsFrame - lastTime) / 1000 || 0.016);
+    lastTime = tsFrame; tGlobal += dt;
+
+    if (running) {
+      if (mode === 'cyc_story' || mode === 'cyc_inf') updateCyclops(dt);
+      else if (mode === 'spidey' || mode === 'spidey_inf') updateSpidey(dt);
+      else if (mode === 'thor') updateThor(dt);
+      else if (mode === 'thor_sent' || mode === 'thor_sent_inf') updateThorSent(dt);
+      else if (mode === 'incursion_final') updateIncursionFinal(dt);
+      updateParticles(dt);
+    }
+
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      shake = Math.max(0, shake - 32 * dt);
+    }
+
+    if (mode === 'cyc_story' || mode === 'cyc_inf') drawCyclopsScene();
+    else if (mode === 'spidey' || mode === 'spidey_inf') drawSpideyScene();
+    else if (mode === 'thor') drawThorScene();
+    else if (mode === 'thor_sent' || mode === 'thor_sent_inf') drawThorSentScene();
+    else if (mode === 'incursion_final') drawIncursionFinalScene();
+    else { ctx.fillStyle = '#070910'; ctx.fillRect(0, 0, W, H); }
+
+    drawParticles();
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
